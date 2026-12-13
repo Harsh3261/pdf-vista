@@ -1,12 +1,12 @@
 // Pointer interaction for every tool: create, select, move, resize.
-import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.4.6';
-import { S, checkpoint, emit, textLines, charOffsets, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.4.6';
+import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.4.7';
+import { S, checkpoint, emit, textLines, charOffsets, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.4.7';
 const RC = () => P.report?.color || '#ffd400';
 const inkOn = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.55 ? '#111111' : '#ffffff'; };
-import { V, viewFor, redraw } from './viewer.js?v=1.4.6';
-import { objBBox, translateObj, resizeObj, fitText, stampTextWidth, RESIZABLE } from './objects.js?v=1.4.6';
-import * as SH from './shapes.js?v=1.4.6';
-import * as Measure from './measure.js?v=1.4.6';
+import { V, viewFor, redraw } from './viewer.js?v=1.4.7';
+import { objBBox, translateObj, resizeObj, fitText, stampTextWidth, RESIZABLE } from './objects.js?v=1.4.7';
+import * as SH from './shapes.js?v=1.4.7';
+import * as Measure from './measure.js?v=1.4.7';
 
 export const DEFAULTS = {
   highlight: { color: '#ffd84d', opacity: 0.45 }, underline: { color: '#1f6bff', opacity: 1 }, strike: { color: '#e5383b', opacity: 1 },
@@ -27,19 +27,53 @@ export const H = {}; // hooks set by app: openText, openNote, select, toast, pen
 export const findObj = (key, id) => S.pages.find(p => p.key === key)?.objs.find(o => o.id === id);
 const entryOf = (key) => S.pages.find(p => p.key === key);
 
-export function select(key, id) {
+export function select(key, id, opts = {}) {
   const prev = V.selPage;
-  V.selected = id; V.selPage = id ? key : null;
-  if (prev && prev !== key) redraw(prev);
-  if (key) redraw(key);
-  H.select?.(id ? findObj(key, id) : null, key);
+  V.selIds ||= new Set();
+  if (opts.toggle && id && (!V.selPage || V.selPage === key)) {
+    if (V.selIds.has(id)) V.selIds.delete(id);
+    else V.selIds.add(id);
+    if (!V.selIds.size) { V.selected = null; V.selPage = null; }
+    else { V.selected = [...V.selIds].at(-1); V.selPage = key; }
+  } else {
+    V.selIds = id ? new Set([id]) : new Set();
+    V.selected = id; V.selPage = id ? key : null;
+  }
+  if (prev && prev !== V.selPage) redraw(prev);
+  if (V.selPage) redraw(V.selPage);
+  else if (key && key !== prev) redraw(key);
+  H.select?.(V.selected ? findObj(V.selPage, V.selected) : null, V.selPage);
 }
 export function deleteSelected() {
-  if (!V.selected) return;
+  const ids = V.selIds?.size ? V.selIds : (V.selected ? new Set([V.selected]) : null);
+  if (!ids?.size || !V.selPage) return;
   const e = entryOf(V.selPage); if (!e) return;
   checkpoint();
-  e.objs = e.objs.filter(o => o.id !== V.selected);
+  e.objs = e.objs.filter(o => !ids.has(o.id));
   const k = V.selPage; select(null, null); emit('objs', k); redraw(k);
+}
+export function alignSelected(mode) {
+  if (!V.selPage || !V.selIds || V.selIds.size < 2) return false;
+  const e = entryOf(V.selPage); if (!e) return false;
+  const items = e.objs.filter(o => V.selIds.has(o.id) && !o.base && !o.carried && o.type !== 'markup');
+  if (items.length < 2) return false;
+  const boxes = items.map(o => ({ o, b: objBBox(o) }));
+  const minX = Math.min(...boxes.map(x => x.b[0])), maxX = Math.max(...boxes.map(x => x.b[2]));
+  const minY = Math.min(...boxes.map(x => x.b[1])), maxY = Math.max(...boxes.map(x => x.b[3]));
+  const midX = (minX + maxX) / 2, midY = (minY + maxY) / 2;
+  checkpoint();
+  for (const { o, b } of boxes) {
+    let dx = 0, dy = 0;
+    if (mode === 'left') dx = minX - b[0];
+    else if (mode === 'center') dx = midX - (b[0] + b[2]) / 2;
+    else if (mode === 'right') dx = maxX - b[2];
+    else if (mode === 'top') dy = maxY - b[3];     // PDF user space: +Y is up
+    else if (mode === 'middle') dy = midY - (b[1] + b[3]) / 2;
+    else if (mode === 'bottom') dy = minY - b[1];
+    if (Math.abs(dx) > 1e-4 || Math.abs(dy) > 1e-4) translateObj(o, dx, dy);
+  }
+  emit('objs', e.key); redraw(e.key);
+  return true;
 }
 export function duplicateSelected() {
   const o = V.selected && findObj(V.selPage, V.selected); if (!o) return;
@@ -139,14 +173,20 @@ function onDown(e, pv) {
       // and pull the focus (and the keyboard) away from the typing area
       if (e.pointerType === 'touch') e.preventDefault();
       const id = hit.dataset.id;
-      const was = V.selected === id && V.selPage === pv.key;
-      select(pv.key, id);
+      if (e.shiftKey) {
+        select(pv.key, id, { toggle: true });
+        return;
+      }
+      const inGroup = V.selPage === pv.key && V.selIds?.size > 1 && V.selIds.has(id);
+      const was = !inGroup && V.selected === id && V.selPage === pv.key;
+      if (!inGroup) select(pv.key, id);
       const o = findObj(pv.key, id);
       // A press on an item always starts a MOVE; only a tap that does not move opens the editor (decided on release).
-      const edit = (o.type === 'text' && o.placeholder && !o.text) ? 'text'
-        : (was && (o.type === 'text' || o.type === 'textedit')) ? 'text' // click/tap an already-selected text = edit it (dblclick can't be relied on: the redraw replaces the clicked node)
-          : (was && o.type === 'note') ? 'note'
-            : o.balloon ? 'balloon' : null; // a tap on a balloon opens its spec & results
+      const edit = inGroup ? null
+        : (o.type === 'text' && o.placeholder && !o.text) ? 'text'
+          : (was && (o.type === 'text' || o.type === 'textedit')) ? 'text' // click/tap an already-selected text = edit it (dblclick can't be relied on: the redraw replaces the clicked node)
+            : (was && o.type === 'note') ? 'note'
+              : o.balloon ? 'balloon' : null; // a tap on a balloon opens its spec & results
       if (o.carried) { H.openText?.(o, pv); return; } // (text carried on from the page before: not moved here – a tap says where it is edited)
       if (o.type !== 'markup') startDrag(e, pv, { mode: 'move', id, x0: x, y0: y, moved: false, editOnTap: edit });
       return;
@@ -177,7 +217,14 @@ function startDrag(e, pv, d) {
   V.dragging = pv.key;
   V.keepEl = (d.mode === 'move' || d.mode === 'resize') && e.target instanceof SVGElement ? e.target : null;
   try { pv.el.setPointerCapture(e.pointerId); } catch { }
-  if (d.mode === 'move' || d.mode === 'resize') { d.orig = structuredClone(findObj(pv.key, d.id)); d.checkpointed = false; }
+  if (d.mode === 'move' || d.mode === 'resize') {
+    d.orig = structuredClone(findObj(pv.key, d.id));
+    if (d.mode === 'move' && V.selPage === pv.key && V.selIds?.size > 1 && V.selIds.has(d.id)) {
+      d.multiOrig = new Map();
+      for (const sid of V.selIds) { const so = findObj(pv.key, sid); if (so && !so.base && !so.carried && so.type !== 'markup') d.multiOrig.set(sid, structuredClone(so)); }
+    }
+    d.checkpointed = false;
+  }
   return d;
 }
 function onMove(e, pv) {
@@ -243,9 +290,24 @@ function onMove(e, pv) {
     const dx = x - d.x0, dy = y - d.y0;
     if (!d.moved && Math.hypot(dx, dy) * V.zoom < 3) return;
     if (!d.checkpointed) { // snapshot the pre-drag state for undo
-      const cur = structuredClone(o); Object.assign(o, structuredClone(d.orig)); checkpoint(); Object.assign(o, cur); d.checkpointed = true;
+      if (d.multiOrig?.size > 1) {
+        const curMap = new Map();
+        for (const [sid, orig] of d.multiOrig) { const so = findObj(pv.key, sid); if (so) { curMap.set(sid, structuredClone(so)); Object.assign(so, structuredClone(orig)); } }
+        checkpoint();
+        for (const [sid, cur] of curMap) { const so = findObj(pv.key, sid); if (so) Object.assign(so, cur); }
+      } else {
+        const cur = structuredClone(o); Object.assign(o, structuredClone(d.orig)); checkpoint(); Object.assign(o, cur);
+      }
+      d.checkpointed = true;
     }
     d.moved = true;
+    if (d.mode === 'move' && d.multiOrig?.size > 1) {
+      for (const [sid, orig] of d.multiOrig) {
+        const so = findObj(pv.key, sid); if (!so) continue;
+        const b = structuredClone(orig); translateObj(b, dx, dy); Object.assign(so, b);
+      }
+      redraw(pv.key); return;
+    }
     const base = structuredClone(d.orig);
     if (d.mode === 'move') { translateObj(base, dx, dy); Object.assign(o, base); }
     else if (d.h.startsWith('p')) { const i = +d.h[1]; base.pts[i] = d.orig.pts[i] + dx; base.pts[i + 1] = d.orig.pts[i + 1] + dy; Object.assign(o, base); if (o.measure) Measure.loupe(pv, base.pts[i], base.pts[i + 1]); }
@@ -394,7 +456,7 @@ async function sigFieldAt(pv, x, y) {
   const inside = (r) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
   const f = pv.entry.objs.find(o => o.type === 'field' && o.sub === 'sig' && inside(o.rect));
   if (f) return f.rect;
-  const { pageAnnots } = await import('./state.js?v=1.4.6');
+  const { pageAnnots } = await import('./state.js?v=1.4.7');
   const a = (await pageAnnots(pv.entry)).find(a => a.fieldType === 'Sig' && inside(a.rect));
   return a ? a.rect : null;
 }
