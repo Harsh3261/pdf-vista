@@ -1,24 +1,24 @@
 // Sheets and actions: text/note editors, signatures, search, comments, page organizer, save/export.
-import * as Flow from './flow.js?v=1.3.8';
-import { pdfjsLib, $, el, uid, download, baseName, fmtBytes, makeZip, dataUrlToBytes, rectFromAnchor, frame, rgbToHex, normRect, padRect, readFile, canShareFiles, shareFile, isIOS, isTouch, debounce, freeCanvas } from './lib.js?v=1.3.8';
-import { S, checkpoint, emit, replaceSourceBytes, textLines, charOffsets, pageMeta, pageAnnots, viewport, effRot, effView, fontInfo, srcById, sourcesChecked, FAMILIES, fontOptions, textBoxSize, layoutLines, ASC, LINE, lineH, lookOf, measure, cssFont, spansAfterEdit, styleRange, styleAll, undo as undoState, redo as redoState } from './state.js?v=1.3.8';
-import { V, viewFor, redraw, redrawAll, scrollToPage, setZoom, rerender } from './viewer.js?v=1.3.8';
-import { select, findObj, addObj, placeAt, P, deleteSelected, today } from './tools.js?v=1.3.8';
-import { fitText, COMMENT_TYPES, TYPE_LABEL, reflowPage, objBBox } from './objects.js?v=1.3.8';
-import { buildPdf, subsetPdf, renderImages, COMPRESS, FIT_STEPS, SaveError, keepScanOriginals } from './save.js?v=1.3.8';
-import { openSheet, closeSheet, sheetOpen, toast, busy, modal, seg, check, swatches, ibtn, promptText, deliverFile, sentMsg, stoppable, isStopped } from './ui.js?v=1.3.8';
-import * as Basics from './basics.js?v=1.3.8';
-import * as Recent from './recent.js?v=1.3.8';
-import * as Ocr from './ocr.js?v=1.3.8';
-import * as Isir from './isir.js?v=1.3.8';
-import * as DocFonts from './docfonts.js?v=1.3.8';
-import * as UserFonts from './userfonts.js?v=1.3.8';
-import * as Marks from './marks.js?v=1.3.8';
-import * as DocInfo from './docinfo.js?v=1.3.8';
-import { icon } from './icons.js?v=1.3.8';
-import { identifyFont, describeFont, shortFont } from './fontid.js?v=1.3.8';
-import { startScan, adjustPage } from './scan.js?v=1.3.8';
-import { fileToAsset, imagesAsPages, closeDocument, setTab, setTool, renderProps, updateChrome, startDoc, showEmpty } from './app.js?v=1.3.8';
+import * as Flow from './flow.js?v=1.3.9';
+import { pdfjsLib, $, el, uid, download, baseName, fmtBytes, makeZip, dataUrlToBytes, rectFromAnchor, frame, rgbToHex, normRect, padRect, readFile, canShareFiles, shareFile, isIOS, isTouch, debounce, freeCanvas } from './lib.js?v=1.3.9';
+import { S, checkpoint, emit, replaceSourceBytes, textLines, charOffsets, pageMeta, pageAnnots, viewport, effRot, effView, fontInfo, srcById, sourcesChecked, FAMILIES, fontOptions, textBoxSize, layoutLines, ASC, LINE, lineH, lookOf, measure, cssFont, spansAfterEdit, styleRange, styleAll, undo as undoState, redo as redoState } from './state.js?v=1.3.9';
+import { V, viewFor, redraw, redrawAll, scrollToPage, setZoom, rerender } from './viewer.js?v=1.3.9';
+import { select, findObj, addObj, placeAt, P, deleteSelected, today } from './tools.js?v=1.3.9';
+import { fitText, COMMENT_TYPES, TYPE_LABEL, reflowPage, objBBox } from './objects.js?v=1.3.9';
+import { buildPdf, subsetPdf, renderImages, COMPRESS, FIT_STEPS, SaveError, keepScanOriginals } from './save.js?v=1.3.9';
+import { openSheet, closeSheet, sheetOpen, toast, busy, modal, seg, check, swatches, ibtn, promptText, deliverFile, sentMsg, stoppable, isStopped } from './ui.js?v=1.3.9';
+import * as Basics from './basics.js?v=1.3.9';
+import * as Recent from './recent.js?v=1.3.9';
+import * as Ocr from './ocr.js?v=1.3.9';
+import * as Isir from './isir.js?v=1.3.9';
+import * as DocFonts from './docfonts.js?v=1.3.9';
+import * as UserFonts from './userfonts.js?v=1.3.9';
+import * as Marks from './marks.js?v=1.3.9';
+import * as DocInfo from './docinfo.js?v=1.3.9';
+import { icon } from './icons.js?v=1.3.9';
+import { identifyFont, describeFont, shortFont } from './fontid.js?v=1.3.9';
+import { startScan, adjustPage } from './scan.js?v=1.3.9';
+import { fileToAsset, imagesAsPages, closeDocument, setTab, setTool, renderProps, updateChrome, startDoc, showEmpty } from './app.js?v=1.3.9';
 
 const entryByKey = (k) => S.pages.find(p => p.key === k);
 let editing = null; // {o, pv}
@@ -54,7 +54,7 @@ export function action(a) {
     case 'imgpages': openPhotos(); return $('#fileImages').click();
     case 'scan': return startScan();
     case 'lookpage': return adjustPage(cur);
-    case 'bcard': return import('./bcard.js?v=1.3.8').then(m => m.readCard(cur));
+    case 'bcard': return import('./bcard.js?v=1.3.9').then(m => m.readCard(cur));
     case 'extract': return openExport('extract');
     case 'split': return openExport('split');
     case 'saveopts': return openSave();
@@ -68,20 +68,20 @@ export function action(a) {
     case 'copytext': return Basics.openCopyText(build);
     case 'word': return exportWord();
     case 'excel': return exportExcel();
-    case 'certsign': return import('./sign.js?v=1.3.8').then(m => m.openCertSign(build)).catch(e => toast('Signing could not start: ' + e.message, true));
-    case 'sigcheck': return import('./sign.js?v=1.3.8').then(async m => { for (const s of S.sources) if (!s.sigs) await m.checkSource(s); m.openSignatures(); }).catch(e => toast('Signatures could not be checked: ' + e.message, true));
+    case 'certsign': return import('./sign.js?v=1.3.9').then(m => m.openCertSign(build)).catch(e => toast('Signing could not start: ' + e.message, true));
+    case 'sigcheck': return import('./sign.js?v=1.3.9').then(async m => { for (const s of S.sources) if (!s.sigs) await m.checkSource(s); m.openSignatures(); }).catch(e => toast('Signatures could not be checked: ' + e.message, true));
     case 'print': return Basics.printDoc(build);
     case 'ocr': return Ocr.openOcr();
     case 'fonts': return UserFonts.open();
-    case 'compare': return import('./compare.js?v=1.3.8').then(m => m.openCompare(build)).catch(e => toast('Compare could not start: ' + e.message, true));
+    case 'compare': return import('./compare.js?v=1.3.9').then(m => m.openCompare(build)).catch(e => toast('Compare could not start: ' + e.message, true));
     case 'headfoot': return Marks.openHeaderFooter();
     case 'control': return Marks.openControl();
     case 'bookmarks': return DocInfo.openBookmarks();
     case 'props': return DocInfo.openProperties();
     case 'watermark': return Marks.openWatermark();
     case 'isir': return Isir.openIsir(build);
-    case 'pdfa': return import('./pdfa.js?v=1.3.8').then(m => m.openPdfA(() => openSave({ pdfa: true }))).catch(e => toast('PDF/A could not start: ' + e.message, true));
-    case 'findfields': return import('./formdetect.js?v=1.3.8').then(m => m.openFind()).catch(e => { busy(); toast('Find form fields could not start: ' + e.message, true); });
+    case 'pdfa': return import('./pdfa.js?v=1.3.9').then(m => m.openPdfA(() => openSave({ pdfa: true }))).catch(e => toast('PDF/A could not start: ' + e.message, true));
+    case 'findfields': return import('./formdetect.js?v=1.3.9').then(m => m.openFind()).catch(e => { busy(); toast('Find form fields could not start: ' + e.message, true); });
   }
 }
 export function insertIndex() {
@@ -1369,7 +1369,7 @@ export async function exportWord() {
   const r = await build({}); if (!r) return;
   stoppable('Making the Word file…');
   try {
-    const W = await import('./word.js?v=1.3.8');
+    const W = await import('./word.js?v=1.3.9');
     const d = await W.pdfToDocx(r.bytes, { onProgress: (m) => busy('Making the Word file – ' + m) });
     busy(null);
     const note = ['Text, fonts, sizes, bold / italic, tables and pictures carried over; colours, drawings and exact page breaks may differ.', ...d.warnings].join(' ');
@@ -1382,7 +1382,7 @@ export async function exportExcel() {
   const r = await build({}); if (!r) return;
   stoppable('Making the Excel file…');
   try {
-    const X = await import('./toexcel.js?v=1.3.8');
+    const X = await import('./toexcel.js?v=1.3.9');
     const d = await X.pdfToXlsx(r.bytes, { onProgress: (m) => busy('Making the Excel file – ' + m) });
     busy(null);
     const note = `${d.sheets} sheet${d.sheets > 1 ? 's' : ''} (one per page), ${d.numbers} numbers kept as numbers.${d.empty ? ` ${d.empty} page${d.empty > 1 ? 's have' : ' has'} no text (pictures or scans – run Searchable (OCR) first).` : ''} Pictures, drawings and colours are not carried over.`;
@@ -1437,7 +1437,7 @@ export async function offerUnlock(src, direct) {
 export async function unlockSource(src) {
   busy('Unlocking on this device…');
   try {
-    const { decryptPdf } = await import('./qpdf.js?v=1.3.8');
+    const { decryptPdf } = await import('./qpdf.js?v=1.3.9');
     const bytes = await decryptPdf(src.bytes, src.pw);
     await replaceSourceBytes(src, bytes);
     emit('all');
@@ -1494,7 +1494,7 @@ export function openSave(opts = {}) {
       let lockNote = '';
       if (A) { // the archive copy, made here; its buttons then deliver it
         status.textContent = 'Making the PDF/A copy…';
-        const P = await import('./pdfa.js?v=1.3.8');
+        const P = await import('./pdfa.js?v=1.3.9');
         const first = S.pages.find(p => p.src), src = first && srcById(first.src);
         let meta = {}; try { meta = src ? (await src.pdf.getMetadata()).info || {} : {}; } catch { }
         const di = S.docInfo || { title: meta.Title || '', author: meta.Author || '', subject: meta.Subject || '', keywords: meta.Keywords || '' };
@@ -1510,7 +1510,7 @@ export function openSave(opts = {}) {
       if (protOn()) {
         status.textContent = 'Protecting (AES-256) on this device…';
         let pr;
-        try { const { protectPdf } = await import('./qpdf.js?v=1.3.8'); pr = await protectPdf(r.bytes, prot); }
+        try { const { protectPdf } = await import('./qpdf.js?v=1.3.9'); pr = await protectPdf(r.bytes, prot); }
         catch (pe) { if (my !== building) return; status.textContent = 'Could not add the protection: ' + pe.message; status.className = 'save-status err'; return; }
         if (my !== building) return;
         r.bytes = pr.bytes;
