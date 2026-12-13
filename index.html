@@ -19,7 +19,7 @@
   d.documentElement.dataset.theme = l ? 'light' : 'dark'; d.querySelector('meta[name="theme-color"]').content = l ? '#f4f1ea' : '#0d0d10';
   d.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').content = l ? 'default' : 'black-translucent'; } catch (e) { } })();
 </script>
-<link rel="stylesheet" href="css/app.css?v=1.4.3">
+<link rel="stylesheet" href="css/app.css?v=1.4.4">
 </head>
 <body>
 <div id="app">
@@ -29,6 +29,7 @@
       <span class="bname">PDF Vista</span>
     </button>
     <button class="ib" id="btnOpen" type="button" title="Open PDF (Ctrl+O)" aria-label="Open PDF"></button>
+    <button class="ib" id="btnSidebar" type="button" title="Toggle Pages & Bookmarks sidebar" aria-label="Toggle sidebar" aria-pressed="false" hidden></button>
     <button type="button" id="docTitle" class="doc-title" title="Rename" aria-label="Rename file" hidden></button>
     <div class="spacer"></div>
     <button class="cmd-btn" id="btnCmd" type="button" title="Quick command & tool search (Ctrl+K)" aria-label="Search tools and commands"><span class="cmd-ico"></span><span class="cmd-lbl">Tools…</span><kbd id="cmdHint">Ctrl+K</kbd></button>
@@ -41,6 +42,16 @@
 
   <nav id="reportnav" aria-label="Report pages"></nav>
   <main id="main">
+    <aside id="sidebar" hidden aria-label="Document navigation">
+      <div class="sb-head">
+        <div class="sb-tabs" role="tablist">
+          <button type="button" class="sb-tab on" data-sb="pages" role="tab" aria-selected="true">Pages</button>
+          <button type="button" class="sb-tab" data-sb="bookmarks" role="tab" aria-selected="false">Bookmarks</button>
+        </div>
+        <button type="button" class="ib sm" id="sbClose" aria-label="Close sidebar"></button>
+      </div>
+      <div class="sb-body" id="sbBody"></div>
+    </aside>
     <div id="scroller" tabindex="-1">
       <div id="pages"></div>
       <section id="empty">
@@ -103,6 +114,6 @@
 <input type="file" id="fileReport" accept="image/*" multiple hidden>
 <input type="file" id="fileScan" accept="image/*" capture="environment" hidden>
 <input type="file" id="fileScanPick" accept="image/*" hidden>
-<script type="module" src="js/app.js?v=1.4.3"></script>
+<script type="module" src="js/app.js?v=1.4.4"></script>
 </body>
 </html>
