@@ -1,12 +1,12 @@
 // Pointer interaction for every tool: create, select, move, resize.
-import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.4.9';
-import { S, checkpoint, emit, textLines, charOffsets, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.4.9';
+import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.5.0';
+import { S, checkpoint, emit, textLines, charOffsets, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.5.0';
 const RC = () => P.report?.color || '#ffd400';
 const inkOn = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.55 ? '#111111' : '#ffffff'; };
-import { V, viewFor, redraw } from './viewer.js?v=1.4.9';
-import { objBBox, translateObj, resizeObj, fitText, stampTextWidth, RESIZABLE } from './objects.js?v=1.4.9';
-import * as SH from './shapes.js?v=1.4.9';
-import * as Measure from './measure.js?v=1.4.9';
+import { V, viewFor, redraw } from './viewer.js?v=1.5.0';
+import { objBBox, translateObj, resizeObj, fitText, stampTextWidth, RESIZABLE } from './objects.js?v=1.5.0';
+import * as SH from './shapes.js?v=1.5.0';
+import * as Measure from './measure.js?v=1.5.0';
 
 export const DEFAULTS = {
   highlight: { color: '#ffd84d', opacity: 0.45 }, underline: { color: '#1f6bff', opacity: 1 }, strike: { color: '#e5383b', opacity: 1 },
@@ -186,7 +186,8 @@ function onDown(e, pv) {
         : (o.type === 'text' && o.placeholder && !o.text) ? 'text'
           : (was && (o.type === 'text' || o.type === 'textedit')) ? 'text' // click/tap an already-selected text = edit it (dblclick can't be relied on: the redraw replaces the clicked node)
             : (was && o.type === 'note') ? 'note'
-              : o.balloon ? 'balloon' : null; // a tap on a balloon opens its spec & results
+              : o.balloon ? 'balloon'
+                : o.type === 'link' ? 'link' : null; // single-click on a link follows it; drag moves it, dblclick edits it
       if (o.carried) { H.openText?.(o, pv); return; } // (text carried on from the page before: not moved here – a tap says where it is edited)
       if (o.type !== 'markup') startDrag(e, pv, { mode: 'move', id, x0: x, y0: y, moved: false, editOnTap: edit });
       return;
@@ -338,6 +339,7 @@ function onUp(e, pv) {
     if (o && d.editOnTap === 'text') H.openText?.(o, pv); // focus inside the tap's release: iPhone opens the keyboard
     else if (o && d.editOnTap === 'note') H.openNote?.(o, pv);
     else if (o && d.editOnTap === 'balloon') H.openBalloon?.(o, pv);
+    else if (o && d.editOnTap === 'link' && (o.url || o.toKey)) H.objLink?.(pv, o);
     return;
   }
   if (d.mode === 'ink') {
@@ -360,8 +362,13 @@ function onUp(e, pv) {
       if (big) addObj(entry, S.report ? { type: 'shape', sub: t, rect: r, color: RC(), edge: '#1a1a1a', fill: null, width: 3, opacity: 1 } : { type: 'shape', sub: t, rect: r, color: P.shape.color, fill: P.shape.fill, width: P.shape.width, opacity: P.shape.opacity, ...(isPhotoPage(entry) ? { edge: edgeFor(P.shape.color) } : {}) }, true);
     } else if (t === 'whiteout') { if (big) addObj(entry, { type: 'whiteout', rect: r, color: '#ffffff' }, true); }
     else if (t === 'redact') { if (big) addObj(entry, { type: 'redact', rect: r }, true); }
-    // a link (2.48.0): the box drawn over the words, then where it goes – a web address or a page of this document
-    else if (t === 'link') { const rr = big ? r : [d.x0 - 60, d.y0 - 10, d.x0 + 60, d.y0 + 10]; const o = { type: 'link', rect: rr, url: '' }; addObj(entry, o, true); H.askLink?.(o, entry, true); }
+    // a link (2.48.0): enforce a real clickable rect (at least 24x18 pt) even on a horizontal drag or quick tap
+    else if (t === 'link') {
+      const rr = big ? r.slice() : [d.x0 - 60, d.y0 - 10, d.x0 + 60, d.y0 + 10];
+      if (rr[2] - rr[0] < 24) { const mx = (rr[0] + rr[2]) / 2; rr[0] = mx - 12; rr[2] = mx + 12; }
+      if (rr[3] - rr[1] < 18) { const my = (rr[1] + rr[3]) / 2; rr[1] = my - 9; rr[3] = my + 9; }
+      const o = { type: 'link', rect: rr, url: '' }; addObj(entry, o, true); H.askLink?.(o, entry, true);
+    }
     else if (t === 'crop') {
       const view = pv.meta.view;
       const c = intersectRect(r, view);
@@ -458,7 +465,7 @@ async function sigFieldAt(pv, x, y) {
   const inside = (r) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
   const f = pv.entry.objs.find(o => o.type === 'field' && o.sub === 'sig' && inside(o.rect));
   if (f) return f.rect;
-  const { pageAnnots } = await import('./state.js?v=1.4.9');
+  const { pageAnnots } = await import('./state.js?v=1.5.0');
   const a = (await pageAnnots(pv.entry)).find(a => a.fieldType === 'Sig' && inside(a.rect));
   return a ? a.rect : null;
 }
