@@ -55,6 +55,7 @@ function older(a, b) { // 'pdfvista-1.0.0' older than 'pdfvista-1.1.0'?
 self.addEventListener('message', (e) => {
   if (!e.data) return;
   if (e.data.type === 'warm') e.waitUntil(warm());
+  if (e.data.type === 'SKIP_WAITING') self.skipWaiting();
   if (e.data.type === 'sw-version?' && e.ports[0]) e.ports[0].postMessage({ version: VERSION });
 });
 self.addEventListener('activate', (e) => {
@@ -65,10 +66,7 @@ self.addEventListener('activate', (e) => {
     return old.length > 0;
   })();
   e.waitUntil(done);
-  // An update replaced an older release: windows opened from that release's cache are still running its code.
-  // Reload them into this release — only AFTER activation has finished (reloading inside waitUntil would
-  // deadlock: the reload's request waits for this worker to finish activating).
-  done.then((updated) => { if (updated) setTimeout(reloadWindows, 0); });
+  done.then((updated) => { if (updated) setTimeout(notifyWindows, 0); });
 });
 // Ask a window which release it runs.
 function askVersion(client) {
@@ -79,11 +77,12 @@ function askVersion(client) {
     try { client.postMessage({ type: 'pdfvista-version?' }, [ch.port2]); } catch { clearTimeout(t); resolve(null); }
   });
 }
-async function reloadWindows() {
+async function notifyWindows() {
+  const ver = VERSION.replace('pdfvista-', '');
   for (const c of await self.clients.matchAll({ type: 'window' })) {
     const v = await askVersion(c);
-    if (v === VERSION.replace('pdfvista-', '')) continue; // already running this release: never interrupt it
-    try { c.navigate(c.url).catch(() => { }); } catch { }
+    if (v === ver) continue; // already running this release: never interrupt it
+    try { c.postMessage({ type: 'pdfvista-update-ready', version: ver }); } catch { }
   }
 }
 self.addEventListener('fetch', (e) => {
