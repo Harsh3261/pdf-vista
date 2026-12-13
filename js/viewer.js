@@ -1,9 +1,9 @@
 // Page views: layout, lazy rendering, overlays (objects, search hits, selection, form widgets, text-edit boxes), zoom.
-import { pdfjsLib, svgEl, el, clamp, debounce, frame, isIOS, isTouch, freeCanvas, isPhotoPage, accentColor } from './lib.js?v=1.4.1';
-import { drawMarks } from './marks.js?v=1.4.1';
-import * as IsirData from './isirdata.js?v=1.4.1';
-import { S, pageMeta, viewport, pageAnnots, textLines, ocrLines, srcById, effRot } from './state.js?v=1.4.1';
-import { drawObj, drawCovers, ensureDefs, objBBox, RESIZABLE, setHitPad, setPageBox, setSelectedId } from './objects.js?v=1.4.1';
+import { pdfjsLib, svgEl, el, clamp, debounce, frame, isIOS, isTouch, freeCanvas, isPhotoPage, accentColor } from './lib.js?v=1.4.2';
+import { drawMarks } from './marks.js?v=1.4.2';
+import * as IsirData from './isirdata.js?v=1.4.2';
+import { S, pageMeta, viewport, pageAnnots, textLines, ocrLines, srcById, effRot } from './state.js?v=1.4.2';
+import { drawObj, drawCovers, ensureDefs, objBBox, RESIZABLE, setHitPad, setPageBox, setSelectedId } from './objects.js?v=1.4.2';
 const COARSE = window.matchMedia('(pointer:coarse)').matches;
 
 export const V = {
@@ -30,12 +30,13 @@ class PageView {
     this.entry = entry; this.key = entry.key;
     this.el = el('div', { class: 'page', 'data-key': entry.key });
     this.canvas = el('canvas', { class: 'pcanvas' });
+    this.selText = el('div', { class: 'sel-text' });
     this.svg = svgEl('svg', { class: 'ovl' }); ensureDefs(this.svg);
     this.g = svgEl('g', {}, this.svg);
     this.forms = el('div', { class: 'forms' });
     this.textBoxes = el('div', { class: 'tboxes' });
     this.num = el('div', { class: 'pnum' });
-    this.el.append(this.canvas, this.svg, this.textBoxes, this.forms, this.num);
+    this.el.append(this.canvas, this.selText, this.svg, this.textBoxes, this.forms, this.num);
     this.vp = null; this.renderedScale = 0; this.task = null; this.visible = false; this.annots = null;
   }
   async layout() {
@@ -54,7 +55,7 @@ class PageView {
     this.svg.setAttribute('viewBox', `0 0 ${this.vp.width} ${this.vp.height}`);
     this.g.setAttribute('transform', `matrix(${this.vp.transform.join(' ')})`);
     this.drawOverlay();
-    if (this.visible) { this.render(); this.buildForms(); this.buildTextBoxes(); }
+    if (this.visible) { this.render(); this.buildForms(); this.buildTextBoxes(); this.buildSelText(); }
   }
   toUser(clientX, clientY) {
     const r = this.el.getBoundingClientRect();
@@ -324,6 +325,24 @@ class PageView {
     }
     V.hooks.warmFonts?.(this, lines); // get the PDF's own fonts ready, so a tap can retype in them at once
   }
+  async buildSelText() {
+    const gen = (this._selGen = (this._selGen || 0) + 1);
+    const active = V.tool === 'hand' && this.visible && !!this.vp;
+    this.selText.classList.toggle('on', active);
+    if (!active) { this.selText.innerHTML = ''; return; }
+    let lines = this.entry.src ? await textLines(this.entry).catch(() => []) : [];
+    if (!lines.length && this.entry.ocr?.words?.length) lines = ocrLines(this.entry);
+    if (gen !== this._selGen || V.tool !== 'hand' || !this.visible || !this.vp) return;
+    const frag = document.createDocumentFragment();
+    for (const L of lines) {
+      if (!L.str || !L.str.trim() || L.angle % 90 !== 0) continue;
+      const [x1, y1, x2, y2] = this.vpRect(L.rect);
+      const w = Math.max(1, x2 - x1), h = Math.max(1, y2 - y1);
+      const sp = el('span', { text: L.str + '\n', style: `left:${x1}px;top:${y1}px;width:${w}px;height:${h}px;font-size:${Math.max(6, h * 0.86)}px;line-height:${h}px` });
+      frag.append(sp);
+    }
+    this.selText.replaceChildren(frag);
+  }
 }
 
 // Push current form values / deleted-annotation flags into pdf.js storage so the canvas reflects them.
@@ -358,7 +377,8 @@ export function initViewer(scroller, pagesEl) {
     for (const e of ents) {
       const pv = V.views.get(e.target.dataset.key); if (!pv) continue;
       pv.visible = e.isIntersecting;
-      if (e.isIntersecting) { pv.render(); pv.buildForms(); pv.buildTextBoxes(); }
+      if (e.isIntersecting) { pv.render(); pv.buildForms(); pv.buildTextBoxes(); pv.buildSelText(); }
+      else { pv.selText.innerHTML = ''; }
     }
   }, { root: scroller, rootMargin: '120% 0px' });
   const far = new IntersectionObserver((ents) => {
@@ -403,7 +423,7 @@ export function viewFor(key) { return V.views.get(key); }
 export function redraw(key) { const pv = V.views.get(key); if (pv) pv.drawOverlay(); }
 export function redrawAll() { for (const pv of V.views.values()) pv.drawOverlay(); }
 export function rerender(key) { const pv = V.views.get(key); if (pv && pv.visible) pv.render(true); }
-export function rebuildLayers() { for (const pv of V.views.values()) if (pv.visible) { pv.buildForms(); pv.buildTextBoxes(); } }
+export function rebuildLayers() { for (const pv of V.views.values()) if (pv.visible) { pv.buildForms(); pv.buildTextBoxes(); pv.buildSelText(); } else { pv.selText.innerHTML = ''; } }
 
 // Find the page point under a scroller-relative position, so zooming keeps it fixed.
 function anchorAt(ax, ay) {
