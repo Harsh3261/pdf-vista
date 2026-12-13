@@ -12,8 +12,8 @@
 //   or into the footer, is marked red. On screen a moved block is shown as the page's own picture of it, moved; when
 //   saved, the page's own drawing operators and letters are moved (exactly: nothing is redrawn).
 // Everything here is recomputed from the page as it is (no hidden state but the amounts already applied: flowDy).
-import { S, ASC, lineH, lookOf, isInert, layoutLines, layoutRich, textLines, pageMeta, effView } from './state.js?v=1.2.0';
-import { padRect, uid } from './lib.js?v=1.2.0';
+import { S, ASC, lineH, lookOf, isInert, layoutLines, layoutRich, textLines, pageMeta, effView } from './state.js?v=1.3.0';
+import { padRect, uid } from './lib.js?v=1.3.0';
 
 export const hooks = {}; // lineObject(pv, L) → { o } (panels.js), redraw(key), toast(msg, err)
 const ctxs = new Map(), ready = new Map(); // page key → Promise<context> / the context once known
@@ -78,7 +78,7 @@ export function pageCtx(entry) {
 }
 // every drawing on the page as a box: painted paths (rules, boxes, shapes), pictures, embedded drawings (forms)
 export async function graphics(page) {
-  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.2.0');
+  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.3.0');
   const ol = await page.getOperatorList(), out = [];
   let m = [1, 0, 0, 1, 0, 0]; const st = [];
   const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
@@ -127,7 +127,13 @@ export function paragraphOf(all, L, rules = []) {
   const main = mainFont(L);
   const like = (a) => a !== L && a.angle === 0 && !a.ocr && Math.abs(a.size - L.size) < L.size * 0.06 && mainFont(a) === main;
   const xo = (a, b) => Math.min(right(a), right(b)) - Math.max(a.x, b.x);
-  const near = (a, b) => xo(a, b) > Math.min(a.w, b.w) * 0.5; // same column
+  const near = (a, b) => {
+    const ov = xo(a, b);
+    if (ov <= Math.min(a.w, b.w) * 0.5) return false;
+    // reject a full-width heading/line spanning across a narrow column line
+    if (Math.max(a.w, b.w) > Math.min(a.w, b.w) * 2.2 && Math.abs(a.x - b.x) > L.size * 2.5 && Math.abs((a.x + a.w / 2) - (b.x + b.w / 2)) > L.size * 2) return false;
+    return true;
+  }; // same column
   const ruled = (a, b) => { const hi = Math.max(a.y, b.y), lo = Math.min(a.y, b.y); return rules.some(r => (r[1] + r[3]) / 2 < hi && (r[1] + r[3]) / 2 > lo && r[0] < Math.min(right(a), right(b)) && r[2] > Math.max(a.x, b.x)); }; // a rule between them
   const cand = all.filter(a => a === L || (like(a) && near(a, L)));
   cand.sort((a, b) => b.y - a.y);
@@ -150,7 +156,10 @@ export function paragraphOf(all, L, rules = []) {
     if (g < L.size * 0.3) continue; // (a piece on the same baseline)
     if (!gapOk(g) || !near(prev, nx) || ruled(prev, nx) || labelled(nx)) break;
     if (prev.w < Math.max(maxW, nx.w) * 0.8 && P.length >= 1 && right(prev) < Math.max(...P.map(right), right(nx)) - L.size * 2) break; // prev was a paragraph's last line
-    if (Math.abs(nx.x - Math.min(...P.slice(P.length > 1 ? 1 : 0).map(a => a.x))) > L.size * 0.6 && P.length > 1) break; // not lined up on the left
+    const refX = Math.min(...P.slice(P.length > 1 ? 1 : 0).map(a => a.x));
+    const centered = Math.abs((prev.x + prev.w / 2) - (nx.x + nx.w / 2)) < L.size * 0.5;
+    if (!centered && P.length > 1 && Math.abs(nx.x - refX) > L.size * 0.6) break; // not lined up on the left
+    if (!centered && P.length === 1 && (nx.x - prev.x > L.size * 0.6 || prev.x - nx.x > L.size * 6)) break; // next line cannot be indented right of first line, or wildly left of it
     lead ??= g; P.push(nx); maxW = Math.max(maxW, nx.w);
   }
   // upwards: the line above belongs if it was full (else it ended the paragraph before) and lines up
@@ -161,7 +170,10 @@ export function paragraphOf(all, L, rules = []) {
     const maxR = Math.max(...P.map(right), right(pv));
     if (right(pv) < maxR - L.size * 2 && pv.w < maxW * 0.8) break; // a short line: the end of the paragraph above
     // the line we are at was indented (a paragraph's first line): the one above belongs to another paragraph
-    const rest = P.slice(1).map(a => a.x); if (rest.length && first.x - Math.min(...rest) > L.size * 0.6) break;
+    const rest = P.slice(1).map(a => a.x);
+    const centered = Math.abs((pv.x + pv.w / 2) - (first.x + first.w / 2)) < L.size * 0.5;
+    if (!centered && rest.length && first.x - Math.min(...rest) > L.size * 0.6) break;
+    if (!centered && !rest.length && (first.x - pv.x > L.size * 0.6 || pv.x - first.x > L.size * 6)) break;
     lead ??= g; P.unshift(pv); maxW = Math.max(maxW, pv.w);
   }
   if (P.length < 2) return null;
@@ -219,7 +231,10 @@ export function deltaOf(o) {
   const n = Math.max(1, layoutLines(o).length);
   return (n - n0) * lineH(o);
 }
-const xover = (a, b) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > 1;
+const xover = (a, b) => {
+  const ov = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);
+  return ov > Math.min(6, Math.max(1.5, Math.min(a[2] - a[0], b[2] - b[0]) * 0.25));
+};
 const center = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2];
 const inside = (p, r) => p[0] > r[0] && p[0] < r[2] && p[1] > r[1] && p[1] < r[3];
 // the place an edit replaced (before any flow moved it)
@@ -611,7 +626,7 @@ async function carryTo(pv, e, next, c1, items) {
         const t = it.o, lh = lineH(t), rich = t.spans?.length ? layoutRich(t) : null, lines = rich ? rich.map(l => l.segs.map(z => z.t).join('')) : layoutLines(t), rest = lines.slice(it.k);
         // its bold, italic and coloured words go with it (2.43.6: they came over in the main style)
         let tailSpans = null;
-        if (rich) { tailSpans = []; rich.slice(it.k).forEach((l, n, all) => { for (const z of l.segs) tailSpans.push({ t: z.t, ...(z.b ? { b: true } : {}), ...(z.i ? { i: true } : {}), ...(z.c ? { c: z.c } : {}) }); if (n < all.length - 1) { const z = l.segs.at(-1) || {}; tailSpans.push({ t: t.wrapW && !l.end ? ' ' : '\n', ...(z.b ? { b: true } : {}), ...(z.i ? { i: true } : {}), ...(z.c ? { c: z.c } : {}) }); } }); }
+        if (rich) { tailSpans = []; rich.slice(it.k).forEach((l, n, all) => { for (const z of l.segs) tailSpans.push({ t: z.t, ...(z.b ? { b: true } : {}), ...(z.i ? { i: true } : {}), ...(z.c ? { c: z.c } : {}), ...(z.sup ? { sup: true } : z.sub ? { sub: true } : {}) }); if (n < all.length - 1) { const z = l.segs.at(-1) || {}; tailSpans.push({ t: t.wrapW && !l.end ? ' ' : '\n', ...(z.b ? { b: true } : {}), ...(z.i ? { i: true } : {}), ...(z.c ? { c: z.c } : {}) }); } }); }
         const h = rest.length * lh + 2;
         o = { type: 'text', text: tailSpans ? tailSpans.map(z => z.t).join('') : rest.join(t.wrapW ? ' ' : '\n'), ...(tailSpans ? { spans: tailSpans } : {}), family: t.family, size: t.size, color: t.color, bold: !!t.bold, italic: !!t.italic, rot: 0, ...(t.wrapW ? { wrapW: t.wrapW } : {}), ...(t.lead ? { lead: t.lead } : {}), align: t.align, rect: [t.rect[0], cur - h, t.rect[2], cur] };
         prevBottom = it.top - rest.length * lh; o.nLines = rest.length;
