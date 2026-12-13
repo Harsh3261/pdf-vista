@@ -1,5 +1,5 @@
 // Document model, history (undo/redo) and per-page metadata (sizes, text runs, existing annotations).
-import { pdfjsLib, PDFJS_OPTS, uid, PL } from './lib.js?v=1.4.8';
+import { pdfjsLib, PDFJS_OPTS, uid, PL } from './lib.js?v=1.4.9';
 
 export const FAMILIES = {
   sans: { label: 'Arimo (Arial / Helvetica widths)', group: 'sans', css: 'Arimo', std: ['Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'], ttf: ['LiberationSans-Regular', 'LiberationSans-Bold', 'LiberationSans-Italic', 'LiberationSans-BoldItalic'] },
@@ -525,10 +525,30 @@ export async function fontInfo(entry, fontName) {
   return null;
 }
 export function resetCaches() { metaCache.clear(); textCache.clear(); annCache.clear(); }
-// ISIR balloons' look (fill / outline / number colour), remembered on this device for the next balloons
-export const BALLOON_DEF = { color: '#d62828', edge: '#ffffff', ink: '#ffffff' };
-export function balloonLook() { try { const v = JSON.parse(localStorage.getItem('pdfvista.balloonLook') || 'null'); if (v && 'color' in v && v.edge && v.ink) return { color: v.color, edge: v.edge, ink: v.ink, ...(v.alpha != null && v.alpha < 1 ? { alpha: v.alpha } : {}) }; } catch { } return { ...BALLOON_DEF }; }
-export function setBalloonLook(l) { try { localStorage.setItem('pdfvista.balloonLook', JSON.stringify({ color: l.color ?? null, edge: l.edge, ink: l.ink, ...(l.alpha != null && l.alpha < 1 ? { alpha: l.alpha } : {}) })); } catch { } }
+// ISIR balloons' look (fill / outline / number colour / diameter in pt), remembered on this device for the next balloons
+export const BALLOON_DEF = { color: '#d62828', edge: '#ffffff', ink: '#ffffff', size: 22 };
+const clampBalloonSize = (s) => Math.max(8, Math.min(64, Math.round(+s || 22)));
+export function balloonLook() { try { const v = JSON.parse(localStorage.getItem('pdfvista.balloonLook') || 'null'); if (v && 'color' in v && v.edge && v.ink) return { color: v.color, edge: v.edge, ink: v.ink, size: clampBalloonSize(v.size ?? 22), ...(v.alpha != null && v.alpha < 1 ? { alpha: v.alpha } : {}) }; } catch { } return { ...BALLOON_DEF }; }
+export function setBalloonLook(l) { const prev = balloonLook(); try { localStorage.setItem('pdfvista.balloonLook', JSON.stringify({ color: l.color !== undefined ? l.color : prev.color, edge: l.edge || prev.edge, ink: l.ink || prev.ink, size: clampBalloonSize(l.size ?? prev.size ?? 22), ...((l.alpha ?? prev.alpha) != null && (l.alpha ?? prev.alpha) < 1 ? { alpha: l.alpha ?? prev.alpha } : {}) })); } catch { } }
+export function balloonSizeOf(o) { return o?.rect ? Math.round(Math.min(Math.abs(o.rect[2] - o.rect[0]), Math.abs(o.rect[3] - o.rect[1]))) || 22 : (balloonLook().size || 22); }
+export function resizeBalloon(o, size) {
+  if (!o?.rect) return;
+  const d = clampBalloonSize(size), r = d / 2;
+  const cx = (o.rect[0] + o.rect[2]) / 2, cy = (o.rect[1] + o.rect[3]) / 2;
+  o.rect = [cx - r, cy - r, cx + r, cy + r];
+}
+export function resizeAllBalloons(size) {
+  const d = clampBalloonSize(size);
+  setBalloonLook({ size: d });
+  let count = 0;
+  for (const e of S.pages) {
+    let hit = false;
+    for (const o of e.objs) if (o.balloon) { resizeBalloon(o, d); count++; hit = true; }
+    if (hit) emit('objs', e.key);
+  }
+  if (count) S.dirty = true;
+  return count;
+}
 
 // a balloon's label: typed by you (A1, 12b …), or its number with a sub-letter (3, 3a, 3b …)
 export const bLabel = (o) => (o.label ? String(o.label) : String(o.n) + (o.sub || ''));

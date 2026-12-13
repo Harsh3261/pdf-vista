@@ -1,7 +1,7 @@
 // Horizontal toolbar overflow manager: fade masks, mouse-wheel horizontal scrolling,
 // ResizeObserver sync, and clickable ‹ / › navigation buttons.
-import { $, $$ } from './lib.js?v=1.4.8';
-import { icon } from './icons.js?v=1.4.8';
+import { $, $$ } from './lib.js?v=1.4.9';
+import { icon } from './icons.js?v=1.4.9';
 
 export function syncBarEdges(bar, wrap) {
   if (!bar) return;
