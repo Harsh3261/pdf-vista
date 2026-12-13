@@ -1,12 +1,12 @@
 // Pointer interaction for every tool: create, select, move, resize.
-import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.4.8';
-import { S, checkpoint, emit, textLines, charOffsets, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.4.8';
+import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.4.9';
+import { S, checkpoint, emit, textLines, charOffsets, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.4.9';
 const RC = () => P.report?.color || '#ffd400';
 const inkOn = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.55 ? '#111111' : '#ffffff'; };
-import { V, viewFor, redraw } from './viewer.js?v=1.4.8';
-import { objBBox, translateObj, resizeObj, fitText, stampTextWidth, RESIZABLE } from './objects.js?v=1.4.8';
-import * as SH from './shapes.js?v=1.4.8';
-import * as Measure from './measure.js?v=1.4.8';
+import { V, viewFor, redraw } from './viewer.js?v=1.4.9';
+import { objBBox, translateObj, resizeObj, fitText, stampTextWidth, RESIZABLE } from './objects.js?v=1.4.9';
+import * as SH from './shapes.js?v=1.4.9';
+import * as Measure from './measure.js?v=1.4.9';
 
 export const DEFAULTS = {
   highlight: { color: '#ffd84d', opacity: 0.45 }, underline: { color: '#1f6bff', opacity: 1 }, strike: { color: '#e5383b', opacity: 1 },
@@ -405,7 +405,8 @@ export async function placeAt(pv, t, x, y, rot) {
   if (t === 'date') { addObj(entry, makeText(x, y, rot, P.text, today())); H.toolDone?.(); return; }
   if (t === 'note') { const o = addObj(entry, { type: 'note', rect: rectFromAnchor(x, y, 20, 20, rot), rot, text: '', color: P.note.color }); H.openNote?.(o, pv, true); H.toolDone?.(); return; }
   if (t === 'balloon') { // ISIR balloon: numbered across the whole document, then its spec sheet opens
-    const all = S.pages.flatMap(e => e.objs.filter(o => o.balloon)), max = Math.max(0, ...all.filter(o => !o.free).map(o => o.n)), d = 22;
+    const all = S.pages.flatMap(e => e.objs.filter(o => o.balloon)), max = Math.max(0, ...all.filter(o => !o.free).map(o => o.n));
+    const lk = balloonLook(), d = lk.size || 22;
     let n = max + 1, sub = '', label = '';
     if (balloonNext.mode === 'sub') { // 3 → 3a, 3b … (the parent: the one chosen, else the last placed number)
       const par = all.find(o => o.id === balloonNext.parent && !o.free) || all.filter(o => !o.free).sort((a, b) => b.n - a.n || String(b.sub || '').localeCompare(String(a.sub || '')))[0];
@@ -416,7 +417,8 @@ export async function placeAt(pv, t, x, y, rot) {
       balloonNext.custom = nextLabel(label); H.renderProps?.();
     }
     const brot = ((rot - (balloonNext.turn || 0)) % 360 + 360) % 360; // (turned clockwise for a drawing printed sideways)
-    const o = addObj(entry, { type: 'marker', balloon: true, n, ...(sub ? { sub } : {}), ...(label ? { label, free: true } : {}), rect: centeredRect(x, y, d, d, brot), rot: brot, ...balloonLook(), spec: { desc: '', kind: 'tol', nom: '', plus: '', minus: '', unit: 'mm' }, actual: [] }, true);
+    const { size: _sz, ...lookProps } = lk;
+    const o = addObj(entry, { type: 'marker', balloon: true, n, ...(sub ? { sub } : {}), ...(label ? { label, free: true } : {}), rect: centeredRect(x, y, d, d, brot), rot: brot, ...lookProps, spec: { desc: '', kind: 'tol', nom: '', plus: '', minus: '', unit: 'mm' }, actual: [] }, true);
     if (balloonNext.ask === false) { H.balloonPlaced?.(o, pv); return; } // quick: no sheet, keep tapping (the spec is still read)
     H.openBalloon?.(o, pv, true); return; // true: a new balloon – its spec is read from the drawing
   }
@@ -456,7 +458,7 @@ async function sigFieldAt(pv, x, y) {
   const inside = (r) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
   const f = pv.entry.objs.find(o => o.type === 'field' && o.sub === 'sig' && inside(o.rect));
   if (f) return f.rect;
-  const { pageAnnots } = await import('./state.js?v=1.4.8');
+  const { pageAnnots } = await import('./state.js?v=1.4.9');
   const a = (await pageAnnots(pv.entry)).find(a => a.fieldType === 'Sig' && inside(a.rect));
   return a ? a.rect : null;
 }
