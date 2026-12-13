@@ -2,10 +2,10 @@
 // and every edit – is kept on this device (never sent anywhere), a moment after each change. If the page is closed
 // by the browser (an iPhone drops a tab in the background; a reload; an update), the start screen offers it back.
 // The copy is deleted as soon as the document is saved, closed or discarded.
-import { idbTx, idbReq, el } from './lib.js?v=2.48.0';
-import { S, addSource, undoDepth } from './state.js?v=2.48.0';
+import { idbTx, idbReq, el } from './lib.js?v=1.0.0';
+import { S, addSource, undoDepth } from './state.js?v=1.0.0';
 
-const STORE = 'recover', LAST = 'pdfstudio.recoverLast'; // (LAST: the edits as the page closed – written at once)
+const STORE = 'recover', LAST = 'pdfvista.recoverLast'; // (LAST: the edits as the page closed – written at once)
 let timer = 0, written = new Set(), docId = null, busyNow = false, again = false, baseEdits = 0;
 // how much work the copy holds: undo steps, pages not from a file (scans, photos), things placed on pages, form entries
 const work = () => baseEdits + undoDepth() + S.pages.reduce((n, e) => n + (e.objs?.length || 0) + (e.src ? 0 : 1) + (e.rot ? 1 : 0), 0) + Object.keys(S.formValues || {}).length;

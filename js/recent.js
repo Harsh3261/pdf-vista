@@ -1,11 +1,11 @@
 // Recent files: the last PDFs opened or saved, kept on this device only (in the browser's own storage), so they reopen
 // with one tap. The copy is the file as it was opened or saved – unsaved changes are not kept. Remove one, clear all, or
 // turn the list off (that also deletes it).
-import { el, $, pdfjsLib, PDFJS_OPTS, idbTx, idbReq } from './lib.js?v=2.48.0';
-import { icon } from './icons.js?v=2.48.0';
-import { toast } from './ui.js?v=2.48.0';
+import { el, $, pdfjsLib, PDFJS_OPTS, idbTx, idbReq } from './lib.js?v=1.0.0';
+import { icon } from './icons.js?v=1.0.0';
+import { toast } from './ui.js?v=1.0.0';
 
-const MAX = 8, MAX_FILE = 60e6, MAX_TOTAL = 200e6, OFF = 'pdfstudio.recent.off';
+const MAX = 8, MAX_FILE = 60e6, MAX_TOTAL = 200e6, OFF = 'pdfvista.recent.off';
 export const recentOn = () => { try { return localStorage.getItem(OFF) !== '1'; } catch { return true; } };
 let failed = false; // this browser would not store the last file (private browsing, storage full)
 const tx = (mode, fn) => idbTx('recent', mode, fn), req = idbReq;

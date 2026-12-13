@@ -1,8 +1,18 @@
-# PDF Studio
+# PDF Vista
 
-A PDF editor that runs entirely in the browser. Files are opened, edited and saved on the device; nothing is uploaded and no external service is called. It is a static PWA for GitHub Pages and works offline after the first visit.
+A fast, privacy-first PDF suite that runs 100% locally in your browser. Files are opened, edited, OCR'd, signed, compared, and exported on your device — nothing is ever uploaded and no external service is called. Built as a zero-dependency static PWA for GitHub Pages that works offline after the first visit.
 
-Built by Harsh Patel
+Built by Harsh Patel · Evolved from [PDF Studio](https://github.com/Harsh3261/pdf-studio).
+
+## What's New & Improved in PDF Vista
+- **Quick Command Palette (`Ctrl+K` / `⌘K`):** Jump instantly to any of the 80+ workspace tools, start-screen workflows, theme toggle, or keyboard shortcuts from anywhere in the app.
+- **One-Click Header Theme Switcher:** Toggle between Light and Dark mode anytime without leaving your document (synced with Auto/Light/Dark appearance settings).
+- **Start-Screen Category Filters:** Filter the 18 start-screen workflows by *All*, *Edit & Sign*, *Scan & Photos*, *Organize*, *Convert*, and *QA / ISIR*.
+- **Keyboard Shortcuts Cheat Sheet (`?`):** Quick-reference modal for all editing, navigation, zoom, and selection shortcuts.
+- **Scrollable Toolbars with Navigation Arrows:** Both the desktop tool strip and the contextual options bar now show crisp `‹` / `›` scroll arrows and support mouse-wheel horizontal scrolling whenever tools extend beyond the viewport — no more clipped *Delete*, *Sign digitally*, or *ISIR table* actions on 1280px screens.
+- **Fixed Blank-Page OCR Crash:** Running *Export → Searchable (OCR)* on blank pages no longer crashes (`Cannot read properties of undefined (reading 'asset')`) and can also read text inside images pasted onto blank pages.
+- **Full Light & Dark Contrast Audit:** Fixed Light-mode contrast on the header **Save** button (resolved `.lbl` CSS collision), error toasts, danger buttons, validation messages, camera keep button, and ISIR/Batch status badges.
+- **Header, Accessibility & Editor Polish:** Hidden the empty `#docTitle` button when no file is open, hid selection handles while typing in inline text boxes so corner dots never overlap `"Type here"`, ensured side panels always open scrolled to top, removed `maximum-scale=1` viewport restriction, added proper `dialog` ARIA roles and backdrop dismiss, and isolated Service Worker caches & IndexedDB (`pdfvista`) so PDF Vista runs cleanly alongside PDF Studio on the same GitHub Pages origin.
 
 ## Features
 - **View:** fast rendering of large files (only pages near the screen keep a canvas), thumbnails and page organizer, zoom (buttons, pinch, Ctrl+wheel, fit width/page), go to page, full-text search with *highlight all* and *mark all for redaction*.
@@ -37,14 +47,14 @@ Built by Harsh Patel
 
 ## Honest limits
 - Editing existing text covers the original line and draws new text in a matched standard or bundled font. The original glyphs remain in the file underneath. Use Redact to remove content.
-- Protected PDFs: a file opened with its password, or one with only its author's restrictions, can be unlocked on the device (qpdf) and then edited and saved — the unlocked copy saves without protection unless a password is added again. A file whose open password you don't know stays shut: PDF Studio does not crack passwords.
+- Protected PDFs: a file opened with its password, or one with only its author's restrictions, can be unlocked on the device (qpdf) and then edited and saved — the unlocked copy saves without protection unless a password is added again. A file whose open password you don't know stays shut: PDF Vista does not crack passwords.
 - Characters outside the bundled fonts (for example CJK and emoji) may render as boxes in the saved file. The app warns when this happens.
 - Compare reads the text a PDF contains: scanned pages without a text layer are compared as pictures only (make them searchable first to compare their words). Up to 400 pages per version.
-- OCR reads English only. No certificate-based digital signatures, no PDF/A conversion and no JavaScript form actions.
+- OCR reads English only.
 - Your fonts: .woff2 web fonts and .ttc collections can't be added (add the .ttf/.otf files); PostScript-outline (CFF) .otf fonts are embedded whole, so files using them are larger.
 
 ## Libraries (vendored, no CDN)
 pdf.js 4.10.38 (Apache-2.0), pdf-lib 1.17 (MIT), @pdf-lib/fontkit (MIT), qpdf 12.2 compiled to WebAssembly (qpdf: Apache-2.0; build: @neslinesli93/qpdf-wasm, ISC) — runs in a worker on the device, loaded only for protect/unlock. Fonts: Arimo, Tinos, Cousine, Roboto, Montserrat, Merriweather, Source Code Pro (Apache-2.0); Open Sans, Lato, Oswald, Playfair Display, Patrick Hand, Caveat, Dancing Script, Great Vibes, Pacifico, Space Grotesk, IBM Plex Mono, Carlito, Caladea, Gelasio, Inter, Noto Sans, Source Sans 3, PT Sans, Libre Franklin, Jost, Poppins, Roboto Condensed, Comic Neue, EB Garamond, Crimson Pro, Lora, Inconsolata, Cabin, Anton, Selawik, Liberation (SIL OFL 1.1); DejaVu Sans (Bitstream Vera licence); Pagella PS, Bonum PS, Schola PS, Adventor PS – Latin subsets of TeX Gyre fonts converted to TrueType outlines and renamed (GUST Font License / LPPL; see fonts/NOTICE.txt).
 
 ## Deploying
-Serve the folder as-is (GitHub Pages root). When files change, bump `VERSION` in `sw.js` so installed copies update.
+Serve the folder as-is (GitHub Pages root). When files change, run `python3 release.py X.Y.Z` to stamp URLs and regenerate `sw.js`.

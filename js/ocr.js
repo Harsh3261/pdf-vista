@@ -3,13 +3,13 @@
 // The words found are kept with the page (e.ocr) and written into the saved PDF as an invisible text layer exactly over
 // the picture – as scanners and OCR tools do – so the PDF can be searched, selected and copied in any app, and Search
 // and Copy text find the words here too. The pages look exactly the same.
-import Tesseract from '../vendor/tesseract/tesseract.esm.min.js?v=2.48.0';
-import { el, CANVAS_MAX, freeCanvas } from './lib.js?v=2.48.0';
-import { S, checkpoint, emit, pageMeta } from './state.js?v=2.48.0';
-import { openSheet, closeSheet, toast, modal } from './ui.js?v=2.48.0';
-import { icon } from './icons.js?v=2.48.0';
-import { V, scrollToPage } from './viewer.js?v=2.48.0';
-import { updateChrome } from './app.js?v=2.48.0';
+import Tesseract from '../vendor/tesseract/tesseract.esm.min.js?v=1.0.0';
+import { el, CANVAS_MAX, freeCanvas } from './lib.js?v=1.0.0';
+import { S, checkpoint, emit, pageMeta } from './state.js?v=1.0.0';
+import { openSheet, closeSheet, toast, modal } from './ui.js?v=1.0.0';
+import { icon } from './icons.js?v=1.0.0';
+import { V, scrollToPage } from './viewer.js?v=1.0.0';
+import { updateChrome } from './app.js?v=1.0.0';
 
 const SIMD = (() => { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch { return false; } })();
 const DPI = 300, MAX_SIDE = 3500;
@@ -18,7 +18,7 @@ let wk = null, onProgress = null, liveCanvas = null, inflight = null; // liveCan
 function worker() {
   const base = new URL('../vendor/tesseract/', import.meta.url).href;
   return wk ??= Tesseract.createWorker('eng', 1, {
-    workerPath: new URL('../vendor/tesseract/worker.min.js?v=2.48.0', import.meta.url).href,
+    workerPath: new URL('../vendor/tesseract/worker.min.js?v=1.0.0', import.meta.url).href,
     corePath: base + (SIMD ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js'), // SIMD: iPhone iOS 16.4+, current browsers
     langPath: base + 'lang', gzip: true, cacheMethod: 'none', workerBlobURL: false,
     logger: (m) => { if (m.status === 'recognizing text') onProgress?.(m.progress); },
@@ -71,17 +71,38 @@ async function pageImage(e) {
     await m.page.render({ canvasContext: g, viewport: vp }).promise;
     return { canvas: c, toPage: (u, v) => vp.convertToPdfPoint(u, v), dpi: k * 72 };
   }
-  // a photo / scan page: draw its picture as the page is shown (turned pages turned), then map back by hand
-  const o = basePic(e), a = S.assets.get(o.asset), Wp = e.blank.w, Hp = e.blank.h;
-  const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('picture could not be read')); i.src = a.url; });
-  const k = cap(rot % 180 ? Hp : Wp, rot % 180 ? Wp : Hp, (a.w || img.naturalWidth) / (o.rect[2] - o.rect[0])), W = Wp * k, H = Hp * k;
-  c.width = Math.ceil(rot % 180 ? H : W); c.height = Math.ceil(rot % 180 ? W : H);
-  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-  if (rot === 90) { g.translate(H, 0); g.rotate(Math.PI / 2); } else if (rot === 180) { g.translate(W, H); g.rotate(Math.PI); } else if (rot === 270) { g.translate(0, W); g.rotate(-Math.PI / 2); }
-  g.drawImage(img, o.rect[0] * k, (Hp - o.rect[3]) * k, (o.rect[2] - o.rect[0]) * k, (o.rect[3] - o.rect[1]) * k);
-  img.src = '';
-  const toPage = rot === 90 ? (u, v) => [v / k, u / k] : rot === 180 ? (u, v) => [Wp - u / k, v / k] : rot === 270 ? (u, v) => [Wp - v / k, Hp - u / k] : (u, v) => [u / k, Hp - v / k];
-  return { canvas: c, toPage, dpi: Math.max(72, Math.min(600, k * 72)) };
+  // a photo / scan page, or a blank page (possibly containing pasted/inserted images)
+  const o = basePic(e), Wp = e.blank?.w || 612, Hp = e.blank?.h || 792;
+  const loadImg = (url) => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('picture could not be read')); i.src = url; });
+  const applyRot = (W, H) => {
+    c.width = Math.ceil(rot % 180 ? H : W); c.height = Math.ceil(rot % 180 ? W : H);
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    if (rot === 90) { g.translate(H, 0); g.rotate(Math.PI / 2); } else if (rot === 180) { g.translate(W, H); g.rotate(Math.PI); } else if (rot === 270) { g.translate(0, W); g.rotate(-Math.PI / 2); }
+  };
+  const makeToPage = (k) => rot === 90 ? (u, v) => [v / k, u / k] : rot === 180 ? (u, v) => [Wp - u / k, v / k] : rot === 270 ? (u, v) => [Wp - v / k, Hp - u / k] : (u, v) => [u / k, Hp - v / k];
+  if (o) {
+    const a = S.assets.get(o.asset);
+    if (!a?.url) throw new Error('the page image is no longer available');
+    const img = await loadImg(a.url);
+    const rw = Math.max(1, o.rect[2] - o.rect[0]);
+    const k = cap(rot % 180 ? Hp : Wp, rot % 180 ? Wp : Hp, (a.w || img.naturalWidth) / rw), W = Wp * k, H = Hp * k;
+    applyRot(W, H);
+    g.drawImage(img, o.rect[0] * k, (Hp - o.rect[3]) * k, (o.rect[2] - o.rect[0]) * k, (o.rect[3] - o.rect[1]) * k);
+    img.src = '';
+    return { canvas: c, toPage: makeToPage(k), dpi: Math.max(72, Math.min(600, k * 72)) };
+  }
+  // blank page: render at 300 dpi and draw any non-base images placed on it (so pasted screenshots/photos can be OCR'd too)
+  const k = cap(rot % 180 ? Hp : Wp, rot % 180 ? Wp : Hp, DPI / 72), W = Wp * k, H = Hp * k;
+  applyRot(W, H);
+  for (const imObj of (e.objs || []).filter(x => x.type === 'image' && x.asset && x.rect)) {
+    const a = S.assets.get(imObj.asset); if (!a?.url) continue;
+    try {
+      const img = await loadImg(a.url);
+      g.drawImage(img, imObj.rect[0] * k, (Hp - imObj.rect[3]) * k, (imObj.rect[2] - imObj.rect[0]) * k, (imObj.rect[3] - imObj.rect[1]) * k);
+      img.src = '';
+    } catch { }
+  }
+  return { canvas: c, toPage: makeToPage(k), dpi: Math.max(72, Math.min(600, k * 72)) };
 }
 
 // a number read with a letter in it (4.5O0, l2.5, 2S0): the letter the digit looks like, put back (2.43.6) – only in a
@@ -137,6 +158,10 @@ function evenLight(canvas) {
 // ---- read one page → words in page units ----
 // each word: t (text), a / b (start / end of its baseline), h (height), c (confidence 0–100), l (line number)
 export async function readPage(e, progress) {
+  if (!e.src && !basePic(e) && !(e.objs || []).some(x => x.type === 'image' && x.asset && x.rect)) {
+    progress?.(1);
+    return { words: [], conf: 0 };
+  }
   const { canvas, toPage, dpi } = await pageImage(e);
   liveCanvas = canvas;
   try {
@@ -294,9 +319,12 @@ export async function openOcr({ pages: only, auto = false } = {}) {
     const intro = () => {
       body.replaceChildren();
       if (!pics.length && !cur) return;
+      const onlyBlank = S.pages.every(e => !e.src && !basePic(e));
       body.append(el('p', { class: 'hint', text: pics.length
         ? `${pics.length === S.pages.length ? (pics.length > 1 ? 'All ' + pics.length + ' pages are pictures' : 'This page is a picture') : pics.length + ' of ' + S.pages.length + ' page' + (S.pages.length > 1 ? 's are pictures' : ' is a picture')} (${pics.length > 1 ? 'scans or photos' : 'a scan or photo'}) with no text${pics.length < S.pages.length ? ` – page${pics.length > 1 ? 's' : ''} ${list(pics)}` : ''}.${done.length ? ` ${done.length} already read.` : ''}`
-        : 'Every page already has text – nothing needs reading. You can still read this page again.' }));
+        : onlyBlank
+          ? 'No scanned or photo pages were found. You can still run OCR on images placed on this page.'
+          : 'Every page already has text – nothing needs reading. You can still read this page again.' }));
       body.append(el('p', { class: 'hint', text: 'Reading finds the words in the picture so Search and Copy text find them, and the saved PDF can be searched in any app. The text layer is invisible – the pages look the same. English; runs on this device.' }));
       const opts = [];
       if (only) opts.push(['given', `The ${only.length} new page${only.length > 1 ? 's' : ''}`]);

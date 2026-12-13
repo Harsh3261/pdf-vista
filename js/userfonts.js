@@ -2,10 +2,10 @@
 // Recent files), appear in every font menu under "Your fonts", draw on screen, are matched first when you tap
 // existing text set in that font, and are embedded when you save. The font's own licence flags are respected: a font
 // that forbids embedding is refused, and one that forbids subsetting is embedded whole.
-import { el, $, fontkit, idbTx, idbReq } from './lib.js?v=2.48.0';
-import { FAMILIES } from './state.js?v=2.48.0';
-import { modal, toast, busy } from './ui.js?v=2.48.0';
-import { icon } from './icons.js?v=2.48.0';
+import { el, $, fontkit, idbTx, idbReq } from './lib.js?v=1.0.0';
+import { FAMILIES } from './state.js?v=1.0.0';
+import { modal, toast, busy } from './ui.js?v=1.0.0';
+import { icon } from './icons.js?v=1.0.0';
 
 const MAX_FILE = 20e6, MAX_TOTAL = 80e6, MAX_FONTS = 48;
 const recs = new Map();   // id → record (bytes are a plain sfnt ArrayBuffer)
@@ -60,7 +60,7 @@ async function inspect(file) {
   if (sig === 'wOF2') throw new Error('WOFF2 web fonts can’t be embedded in a PDF here – add the .ttf or .otf version of this font.');
   if (sig === 'ttcf') throw new Error('Font collections (.ttc) aren’t supported – add the single .ttf or .otf files.');
   if (sig === 'wOFF') buf = await woffToSfnt(buf);
-  else if (!['\x00\x01\x00\x00', 'OTTO', 'true'].includes(sig)) throw new Error(`${file.name} isn’t a font file PDF Studio can read (.ttf, .otf or .woff).`);
+  else if (!['\x00\x01\x00\x00', 'OTTO', 'true'].includes(sig)) throw new Error(`${file.name} isn’t a font file PDF Vista can read (.ttf, .otf or .woff).`);
   const fk = await fontkit();
   let f; try { f = fk.create(new Uint8Array(buf)); } catch { throw new Error(`${file.name} is damaged or not a font.`); }
   if (f.fonts) throw new Error('Font collections aren’t supported – add the single .ttf or .otf files.');

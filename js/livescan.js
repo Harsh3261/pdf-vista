@@ -2,15 +2,15 @@
 // video several times a second; when the page holds still it is captured on its own, straightened and cleaned, and the
 // camera waits for the next page (a page that changed, or one brought back after the view lost it). Shutter, Auto on/off
 // and Retake work by hand; the phone's own camera app and the photo library stay one tap away.
-import { $, el, svgEl, isIOS, freeCanvas } from './lib.js?v=2.48.0';
-import { S, emit } from './state.js?v=2.48.0';
-import { toast } from './ui.js?v=2.48.0';
-import { icon } from './icons.js?v=2.48.0';
-import { showEmpty, updateChrome } from './app.js?v=2.48.0';
-import { scrollToPage } from './viewer.js?v=2.48.0';
-import { detectQuad, refineQuad, orderQuad, outSize, warp, straighten, pushScanPage, prefs, MODES, enhance, sharpness, lightOf, lookControls, turnImage, rememberLook, loupe, OUT_SIDE, addScanned, scanKind, kindControls, spreadQuad, readScans } from './scan.js?v=2.48.0';
-import * as Report from './report.js?v=2.48.0';
-import * as Ocr from './ocr.js?v=2.48.0';
+import { $, el, svgEl, isIOS, freeCanvas } from './lib.js?v=1.0.0';
+import { S, emit } from './state.js?v=1.0.0';
+import { toast } from './ui.js?v=1.0.0';
+import { icon } from './icons.js?v=1.0.0';
+import { showEmpty, updateChrome } from './app.js?v=1.0.0';
+import { scrollToPage } from './viewer.js?v=1.0.0';
+import { detectQuad, refineQuad, orderQuad, outSize, warp, straighten, pushScanPage, prefs, MODES, enhance, sharpness, lightOf, lookControls, turnImage, rememberLook, loupe, OUT_SIDE, addScanned, scanKind, kindControls, spreadQuad, readScans } from './scan.js?v=1.0.0';
+import * as Report from './report.js?v=1.0.0';
+import * as Ocr from './ocr.js?v=1.0.0';
 
 const DETECT = 400;     // long side (px) of the frame copy the outline is traced on
 const STILL_MS = 900;   // the page must hold still this long before an automatic capture
@@ -47,7 +47,7 @@ function samePage(a, b) {
 }
 
 // "Check each page": after a capture the camera pauses on the straightened page – Retake, Keep & next, or Done.
-const reviewPref = () => { try { return localStorage.getItem('pdfstudio.camReview') !== '0'; } catch { return true; } };
+const reviewPref = () => { try { return localStorage.getItem('pdfvista.camReview') !== '0'; } catch { return true; } };
 // openLive({ photo: true }): the same live camera for Photo Report – plain photos (no page finding), always checked.
 export async function openLive(opts = {}) {
   if (cam) return;
@@ -102,7 +102,7 @@ export async function openLive(opts = {}) {
   flashB.onclick = () => { const order = ['auto', 'on', 'off'], m = order[(order.indexOf(flashPref()) + 1) % 3]; try { localStorage.setItem(FLASH_KEY, m); } catch { } showFlash(); setTorch(m === 'on', m === 'on' ? 'Light on' : m === 'off' ? 'Light off' : 'Light: turns on by itself when the page is too dark'); };
   autoB.onclick = () => { c.auto = !c.auto; autoB.setAttribute('aria-pressed', String(c.auto)); autoB.textContent = 'Auto capture: ' + (c.auto ? 'on' : 'off'); c.hist = []; c.hintHold = 0; }; // (a tap: the camera's advice shows again at once)
   retake.onclick = () => retakeLast();
-  reviewB.onclick = () => { c.review = !c.review; try { localStorage.setItem('pdfstudio.camReview', c.review ? '1' : '0'); } catch { } reviewB.setAttribute('aria-pressed', String(c.review)); reviewB.textContent = 'Check each page: ' + (c.review ? 'on' : 'off'); };
+  reviewB.onclick = () => { c.review = !c.review; try { localStorage.setItem('pdfvista.camReview', c.review ? '1' : '0'); } catch { } reviewB.setAttribute('aria-pressed', String(c.review)); reviewB.textContent = 'Check each page: ' + (c.review ? 'on' : 'off'); };
   doneB.onclick = () => closeLive(); thumb.onclick = () => closeLive();
   c.zoom = 1;
   { const pts = new Map(); let pin = null;
@@ -304,7 +304,7 @@ function quality(q, img, qSmall, now) {
   if (c.sharp != null && c.sharp < BLUR) return 'Out of focus – hold steady';
   return null;
 }
-const FLASH_KEY = 'pdfstudio.flash';
+const FLASH_KEY = 'pdfvista.flash';
 function flashPref() { try { const v = localStorage.getItem(FLASH_KEY); return v === 'on' || v === 'off' ? v : 'auto'; } catch { return 'auto'; } }
 function showFlash() {
   const c = cam; if (!c) return; const b = c.root.querySelector('[data-act="cam-flash"]'); if (!b) return;

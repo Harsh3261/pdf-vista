@@ -3,10 +3,10 @@
 // pages are paired even when pages were added or removed, and each pair is overlaid: only in the older version red,
 // only in the newer one blue, unchanged grey. A comparison report (PDF) can be saved, and the changes can be added to
 // this document as comments. Nothing leaves the phone.
-import { el, $, pdfjsLib, PDFJS_OPTS, PL, fontkit, freeCanvas, capScale, CANVAS_MAX, uid, baseName, rectFromAnchor, isIOS } from './lib.js?v=2.48.0';
-import { S, linesFromContent, charOffsets, checkpoint, emit } from './state.js?v=2.48.0';
-import { toast, modal, deliverFile } from './ui.js?v=2.48.0';
-import { icon } from './icons.js?v=2.48.0';
+import { el, $, pdfjsLib, PDFJS_OPTS, PL, fontkit, freeCanvas, capScale, CANVAS_MAX, uid, baseName, rectFromAnchor, isIOS } from './lib.js?v=1.0.0';
+import { S, linesFromContent, charOffsets, checkpoint, emit } from './state.js?v=1.0.0';
+import { toast, modal, deliverFile } from './ui.js?v=1.0.0';
+import { icon } from './icons.js?v=1.0.0';
 
 export const RED = [214, 40, 40], BLUE = [31, 95, 214];
 const MAX_PAGES = 400;
@@ -497,7 +497,7 @@ export async function reportBytes(R = st, onPage = () => { }) {
   text('Comparison report', { f: FB, size: 20, gap: 8 });
   text(`Older version: ${R.names[0]} (${R.pa.numPages} page${R.pa.numPages > 1 ? 's' : ''})`, { size: 11 });
   text(`Newer version: ${R.names[1]} (${R.pb.numPages} page${R.pb.numPages > 1 ? 's' : ''})`, { size: 11 });
-  text(`Compared ${R.at.toLocaleString()} with PDF Studio, on the device.`, { size: 9, color: dim, gap: 10 });
+  text(`Compared ${R.at.toLocaleString()} with PDF Vista, on the device.`, { size: 9, color: dim, gap: 10 });
   text(summaryText(R), { f: FB, size: 12, gap: 8 });
   // legend
   y -= 4; for (const [c, l] of [[red, 'only in the older version'], [blue, 'only in the newer version'], [PL.rgb(0.55, 0.55, 0.55), 'in both']]) { page.drawRectangle({ x: M, y: y - 10, width: 14, height: 10, color: c }); page.drawText(l, { x: M + 20, y: y - 9.5, size: 10, font: F, color: ink }); y -= 16; }
@@ -523,7 +523,7 @@ export async function reportBytes(R = st, onPage = () => { }) {
     y -= img.height * s + 12;
     for (const c of cs) text('• ' + describe(c), { size: 10, color: c.kind === 'added' ? blue : c.kind === 'deleted' ? red : ink });
   }
-  doc.setTitle(`Comparison: ${R.names[0]} → ${R.names[1]}`); doc.setProducer('PDF Studio'); doc.setCreator('PDF Studio');
+  doc.setTitle(`Comparison: ${R.names[0]} → ${R.names[1]}`); doc.setProducer('PDF Vista'); doc.setCreator('PDF Vista');
   return doc.save();
 }
 async function saveReport() {
@@ -533,7 +533,7 @@ async function saveReport() {
   try {
     const bytes = await reportBytes(R, (i, n) => { if (say) say.textContent = `Making the report… page ${i + 1} of ${n}`; });
     if (say) say.textContent = was;
-    (await import('./panels.js?v=2.48.0')).offerFile(bytes, `${baseName(R.names[1])} - comparison.pdf`, 'application/pdf', '', 'Save the comparison report');
+    (await import('./panels.js?v=1.0.0')).offerFile(bytes, `${baseName(R.names[1])} - comparison.pdf`, 'application/pdf', '', 'Save the comparison report');
   } catch (e) { if (say) say.textContent = was; toast('The report could not be made: ' + (e.message || e), true); }
   finally { if (btn) btn.disabled = false; }
 }
