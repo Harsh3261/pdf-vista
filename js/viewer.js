@@ -1,9 +1,9 @@
 // Page views: layout, lazy rendering, overlays (objects, search hits, selection, form widgets, text-edit boxes), zoom.
-import { pdfjsLib, svgEl, el, clamp, debounce, frame, isIOS, isTouch, freeCanvas, isPhotoPage, accentColor } from './lib.js?v=1.2.0';
-import { drawMarks } from './marks.js?v=1.2.0';
-import * as IsirData from './isirdata.js?v=1.2.0';
-import { S, pageMeta, viewport, pageAnnots, textLines, ocrLines, srcById, effRot } from './state.js?v=1.2.0';
-import { drawObj, drawCovers, ensureDefs, objBBox, RESIZABLE, setHitPad, setPageBox, setSelectedId } from './objects.js?v=1.2.0';
+import { pdfjsLib, svgEl, el, clamp, debounce, frame, isIOS, isTouch, freeCanvas, isPhotoPage, accentColor } from './lib.js?v=1.3.0';
+import { drawMarks } from './marks.js?v=1.3.0';
+import * as IsirData from './isirdata.js?v=1.3.0';
+import { S, pageMeta, viewport, pageAnnots, textLines, ocrLines, srcById, effRot } from './state.js?v=1.3.0';
+import { drawObj, drawCovers, ensureDefs, objBBox, RESIZABLE, setHitPad, setPageBox, setSelectedId } from './objects.js?v=1.3.0';
 const COARSE = window.matchMedia('(pointer:coarse)').matches;
 
 export const V = {
@@ -232,18 +232,22 @@ class PageView {
     }
   }
   async buildForms() {
+    const gen = (this._formsGen = (this._formsGen || 0) + 1);
     this.forms.innerHTML = '';
-    if (!this.entry.src || !this.vp) return;
-    const annots = await pageAnnots(this.entry);
+    if (!this.vp) return;
+    const interactive = ['hand', 'select', 'fill'].includes(V.tool);
+    this.forms.classList.toggle('off', !interactive);
+    this.forms.classList.toggle('hand', V.tool === 'hand'); // links follow only with Pan (other tools work over them)
+    const annots = this.entry.src ? await pageAnnots(this.entry) : [];
+    if (gen !== this._formsGen || !this.vp) return;
     const src = this.entry.src;
     this.forms.innerHTML = '';
     // other apps' sticky notes, boxes and ellipses saved without a look of their own: pdf.js leaves them to an HTML
     // layer (or draws nothing), so they are drawn with the page's overlay instead
     const foreign = annots.filter(a => !a.hasAppearance && !a.hidden && !a.noView && ['Text', 'Square', 'Circle'].includes(a.subtype) && a.rect);
     if (foreign.length || this.foreign?.length) { this.foreign = foreign; this.drawOverlay(); }
-    const interactive = ['hand', 'select', 'fill'].includes(V.tool);
-    this.forms.classList.toggle('off', !interactive);
-    this.forms.classList.toggle('hand', V.tool === 'hand'); // links follow only with Pan (other tools work over them)
+    this.forms.classList.toggle('off', !['hand', 'select', 'fill'].includes(V.tool));
+    this.forms.classList.toggle('hand', V.tool === 'hand');
     for (const a of annots) {
       if (a.subtype === 'Link' && !a.hidden && (a.url || a.unsafeUrl || a.dest != null || a.action)) {
         const [x1, y1, x2, y2] = this.vpRect(a.rect), url = a.url || a.unsafeUrl;
@@ -286,6 +290,14 @@ class PageView {
         box.append(b);
       } else continue;
       this.forms.append(box);
+    }
+    // in-session links drawn before saving: clickable in Pan mode just like saved PDF links (Edit/Select edits the box)
+    for (const o of this.entry.objs || []) {
+      if (o.type !== 'link' || !o.rect || (!o.url && !o.toKey)) continue;
+      const [x1, y1, x2, y2] = this.vpRect(o.rect);
+      const ln = el('a', { class: 'fw lnk', 'data-obj-link': o.id, href: o.url || '#', 'aria-label': o.url ? `Link: ${o.url}` : 'Link to another place in the document', style: `left:${x1}px;top:${y1}px;width:${x2 - x1}px;height:${y2 - y1}px` });
+      ln.addEventListener('click', (ev) => { ev.preventDefault(); ev.stopPropagation(); V.hooks.objLink?.(this, o); });
+      this.forms.append(ln);
     }
   }
   async buildTextBoxes() {

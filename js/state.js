@@ -1,5 +1,5 @@
 // Document model, history (undo/redo) and per-page metadata (sizes, text runs, existing annotations).
-import { pdfjsLib, PDFJS_OPTS, uid, PL } from './lib.js?v=1.2.0';
+import { pdfjsLib, PDFJS_OPTS, uid, PL } from './lib.js?v=1.3.0';
 
 export const FAMILIES = {
   sans: { label: 'Arimo (Arial / Helvetica widths)', group: 'sans', css: 'Arimo', std: ['Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'], ttf: ['LiberationSans-Regular', 'LiberationSans-Bold', 'LiberationSans-Italic', 'LiberationSans-BoldItalic'] },
@@ -372,20 +372,23 @@ export function linesFromContent(tc) {
     }
     // merge runs on the same baseline into lines
     const lines = [];
+    const MARK_RE = /^[®™℠©*†‡§]+$/;
     for (const r of runs) {
       if (!r.str.trim() && !lines.length) continue;
       const L = lines[lines.length - 1];
       // a "space" as wide as a column gap (tables written as one run per row): the row's cells are separate lines
       if (!r.str.trim() && r.w > r.size * 1.6) { if (L) L.eol = true; continue; }
-      // a small run raised or lowered next to the line (the “th” of 4th, a footnote mark, the 2 of H2O, 2.46.9): part of
-      // the line, marked as superscript / subscript, instead of a line of its own
-      const dyS = L ? (r.y - L.y) / L.size : 0, small = L && r.size < L.size * 0.86 && r.size > L.size * 0.4;
-      const scr = L && L.angle === 0 && r.angle === 0 && small && !L.eol && r.str.trim() && (dyS > 0.12 && dyS < 0.6 ? 'sup' : dyS < -0.06 && dyS > -0.35 ? 'sub' : null);
+      // a small run raised or lowered next to the line (the “th” of 4th, ® / ™ marks, a footnote mark, the 2 of H2O):
+      // part of the line, marked as superscript / subscript, instead of a line of its own
+      const tr = r.str.trim(), isMark = MARK_RE.test(tr);
+      const dyS = L ? (r.y - L.y) / L.size : 0;
+      const small = L && (isMark ? (r.size < L.size * 0.95 && r.size >= L.size * 0.2) : (r.size < L.size * 0.86 && r.size > L.size * 0.4));
+      const scr = L && L.angle === 0 && r.angle === 0 && small && (!L.eol || isMark) && tr && (dyS > (isMark ? 0.05 : 0.12) && dyS < (isMark ? 0.88 : 0.6) ? 'sup' : dyS < -0.06 && dyS > -0.35 ? 'sub' : null);
       if (scr) {
         const gap = r.x - (L.x + L.w);
-        if (gap > -L.size * 0.3 && gap < L.size * 0.6) {
+        if (gap > -L.size * 0.35 && gap < L.size * (isMark ? 0.85 : 0.6)) {
           L.items.push({ str: r.str, x: r.x, w: r.w, fontName: r.fontName, size: r.size, [scr]: true });
-          L.str += r.str; L.w = Math.max(L.w, r.x + r.w - L.x); L.eol = r.eol; L.scripts = (L.scripts || 0) + 1;
+          L.str += r.str; L.w = Math.max(L.w, r.x + r.w - L.x); L.eol = isMark ? false : r.eol; L.scripts = (L.scripts || 0) + 1;
           continue;
         }
       }
@@ -399,13 +402,14 @@ export function linesFromContent(tc) {
           continue;
         }
       }
-      if (!r.str.trim()) { if (L) L.eol = L.eol || r.eol; continue; }
+      if (!tr) { if (L) L.eol = L.eol || r.eol; continue; }
       // the mark written before its word (a running head “Brand®” whose ® comes first): the lone small raised run
       // just before becomes this line's superscript instead of a line of its own
-      if (L && L.items.length === 1 && L.angle === 0 && r.angle === 0 && L.size < r.size * 0.86 && L.size > r.size * 0.4 && !L.scripts && L.str.trim().length <= 3 && r.str.trim().length >= 2) { // (a mark – ®, TM, 1 – before a word; not a tolerance next to an asterisk)
-        const dy = (L.y - r.y) / r.size, k = dy > 0.12 && dy < 0.6 ? 'sup' : dy < -0.06 && dy > -0.35 ? 'sub' : null;
+      const lTr = L ? L.str.trim() : '', lMark = L && MARK_RE.test(lTr);
+      if (L && L.items.length === 1 && L.angle === 0 && r.angle === 0 && L.size < r.size * (lMark ? 0.95 : 0.86) && L.size >= r.size * (lMark ? 0.2 : 0.4) && !L.scripts && lTr.length <= 3 && tr.length >= 2) { // (a mark – ®, TM, 1 – before a word; not a tolerance next to an asterisk)
+        const dy = (L.y - r.y) / r.size, k = dy > (lMark ? 0.05 : 0.12) && dy < (lMark ? 0.88 : 0.6) ? 'sup' : dy < -0.06 && dy > -0.35 ? 'sub' : null;
         const after = L.x - (r.x + r.w), before = r.x - (L.x + L.w);
-        if (k && (after > -r.size * 0.3 && after < r.size * 0.6 || before > -r.size * 0.3 && before < r.size * 0.3)) {
+        if (k && (after > -r.size * 0.35 && after < r.size * (lMark ? 0.85 : 0.6) || before > -r.size * 0.35 && before < r.size * 0.35)) {
           const m = { ...L.items[0], size: L.size, [k]: true }, own = { str: r.str, x: r.x, w: r.w, fontName: r.fontName, size: r.size };
           const x0 = Math.min(r.x, L.x), its = m.x < r.x ? [m, own] : [own, m];
           lines[lines.length - 1] = { str: its.map(i => i.str).join(''), x: x0, y: r.y, w: Math.max(r.x + r.w, L.x + L.w) - x0, size: r.size, angle: 0, fontName: r.fontName, styleFamily: r.styleFamily, asc: r.asc, desc: r.desc, eol: r.eol, items: its, scripts: 1 };
@@ -413,6 +417,31 @@ export function linesFromContent(tc) {
         }
       }
       lines.push({ str: r.str, x: r.x, y: r.y, w: r.w, size: r.size, angle: r.angle, fontName: r.fontName, styleFamily: r.styleFamily, asc: r.asc, desc: r.desc, eol: r.eol, items: [{ str: r.str, x: r.x, w: r.w, fontName: r.fontName, size: r.size }] });
+    }
+    // post-pass: attach orphan ® / ™ / ℠ marks emitted out of stream order to the host line they sit on/beside
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const m = lines[i], mt = m.str.trim();
+      if (m.angle !== 0 || m.items.length !== 1 || !/^[®™℠]+$/.test(mt)) continue;
+      let best = null, bd = Infinity;
+      for (const h of lines) {
+        if (h === m || h.angle !== 0 || h.str.trim().length < 2 || m.size >= h.size * 0.98 || m.size < h.size * 0.18) continue;
+        const dy = (m.y - h.y) / h.size;
+        if (dy < -0.1 || dy > 0.92) continue;
+        const gapEnd = m.x - (h.x + h.w), insideX = m.x >= h.x - h.size * 0.2 && m.x <= h.x + h.w + h.size * 0.85;
+        if (!insideX) continue;
+        const d = Math.abs(gapEnd) + Math.abs(dy - 0.35) * h.size;
+        if (d < bd) { bd = d; best = h; }
+      }
+      if (!best) continue;
+      const item = { ...m.items[0], sup: true };
+      const idx = best.items.findIndex(it => it.x > m.x);
+      if (idx < 0) best.items.push(item); else best.items.splice(idx, 0, item);
+      best.str = best.items.map(it => it.str).join('');
+      const x0 = Math.min(best.x, m.x);
+      best.w = Math.max(best.x + best.w, m.x + m.w) - x0;
+      best.x = x0;
+      best.scripts = (best.scripts || 0) + 1;
+      lines.splice(i, 1);
     }
     for (const L of lines) {
       L.str = L.str.replace(/\s+$/, '');

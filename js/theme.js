@@ -1,7 +1,7 @@
 // Appearance: Auto (follows the phone's light/dark setting), Light or Dark. Stored on this device. index.html applies it
 // before the first paint; this module switches it live and keeps Auto in step with the phone.
-import { el, $ } from './lib.js?v=1.2.0';
-import { icon } from './icons.js?v=1.2.0';
+import { el, $ } from './lib.js?v=1.3.0';
+import { icon } from './icons.js?v=1.3.0';
 const KEY = 'pdfvista.theme', mq = matchMedia('(prefers-color-scheme: light)');
 export const pref = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
 export const current = () => document.documentElement.dataset.theme;
@@ -15,7 +15,7 @@ function syncHeaderBtn() {
 export function apply() {
   const p = pref(), light = p === 'light' || (p === 'auto' && mq.matches);
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
-  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = light ? '#f3f0e8' : '#0c1017';
+  const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.content = light ? '#f4f1ea' : '#0d0d10';
   const sb = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]'); if (sb) sb.content = light ? 'default' : 'black-translucent';
   syncHeaderBtn();
 }
