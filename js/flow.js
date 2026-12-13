@@ -12,8 +12,8 @@
 //   or into the footer, is marked red. On screen a moved block is shown as the page's own picture of it, moved; when
 //   saved, the page's own drawing operators and letters are moved (exactly: nothing is redrawn).
 // Everything here is recomputed from the page as it is (no hidden state but the amounts already applied: flowDy).
-import { S, ASC, lineH, lookOf, isInert, layoutLines, layoutRich, textLines, pageMeta, effView, srcById } from './state.js?v=1.5.4';
-import { padRect, uid, PL } from './lib.js?v=1.5.4';
+import { S, ASC, lineH, lookOf, isInert, layoutLines, layoutRich, textLines, pageMeta, effView, srcById } from './state.js?v=1.5.5';
+import { padRect, uid, PL } from './lib.js?v=1.5.5';
 
 export const hooks = {}; // lineObject(pv, L) → { o } (panels.js), redraw(key), toast(msg, err)
 const ctxs = new Map(), ready = new Map(); // page key → Promise<context> / the context once known
@@ -68,18 +68,35 @@ export function pageCtx(entry) {
     for (const L of lines) { const cx = (L.rect[0] + L.rect[2]) / 2, cy = (L.rect[1] + L.rect[3]) / 2; const k = blocks.findIndex(b => cx > b[0] && cx < b[2] && cy > b[1] && cy < b[3]); if (k >= 0) inBlock.set(L.id, k); }
     const bottom = v ? v[1] : 0, h = v ? v[3] - v[1] : 792;
     // the footer zone: the lowest 7 % of the page (page numbers, revision lines) is never pushed;
-    // also include isolated footer blocks (small text <= 8.5 pt or standalone running footers/page numbers)
-    // within the bottom 14 % separated by a clear gap (> 20 pt) from body text above
+    // also protect stacked small footer lines (e.g. 6 pt legal/URL footers even when pushed body text sits close above)
+    // and isolated running footers / page numbers within the bottom 18 % (e.g. book footers like "CREATIVITY 37")
     let floor = bottom + h * 0.07;
-    const lowBand = bottom + h * 0.14;
-    const sortedY = [...lines].filter(L => !L.ocr && L.rect[1] < lowBand + 80).sort((a, b) => a.rect[1] - b.rect[1]);
-    for (let i = 0; i < sortedY.length; i++) {
-      const L = sortedY[i];
-      if (L.rect[3] > lowBand) continue;
-      const isFooterLike = L.size <= 8.5 || (L.rect[3] < bottom + h * 0.115 && (L.str.trim().length <= 32 || /\d+\s*$/.test(L.str.trim())));
-      if (!isFooterLike) continue;
+    const nonOcr = lines.filter(L => !L.ocr);
+    const szList = nonOcr.map(L => L.size).sort((a, b) => a - b);
+    const bodySize = szList.length ? szList[Math.floor(szList.length * 0.5)] : 10;
+    const lowBand = bottom + h * 0.18;
+    const sortedY = nonOcr.filter(L => L.rect[1] < lowBand + 80).sort((a, b) => a.rect[1] - b.rect[1]);
+    // Pass 1: any line partially/fully inside the 7% floor zone, plus tightly stacked same-size small footer lines directly above it
+    for (const L of sortedY) {
+      if (L.rect[3] > bottom + h * 0.14) continue;
+      if (L.rect[1] < floor + 1.5) {
+        floor = Math.max(floor, L.rect[3] + 2);
+      } else if (L.size <= Math.min(8.5, bodySize * 0.85) && L.rect[1] - floor < L.size * 1.6) {
+        floor = Math.max(floor, L.rect[3] + 2);
+      }
+    }
+    // Pass 2: isolated small footers (<= 7.5 pt & smaller than body) or standalone running footers / page numbers in the bottom 18%
+    for (const L of sortedY) {
+      if (L.rect[3] > lowBand || L.rect[3] + 2 <= floor) continue;
+      const t = L.str.trim();
+      const isSmallFooter = L.size <= 7.5 && L.size < bodySize * 0.85;
+      const isRunningFooter = L.rect[3] < lowBand && (L.size <= 8.5 || t.length <= 42 || /^\d+$|\b\d+\s*$/.test(t));
+      if (!isSmallFooter && !isRunningFooter) continue;
       const above = sortedY.find(M => M.rect[1] > L.rect[3] + 2);
-      if (!above || above.rect[1] - L.rect[3] > 20) floor = Math.max(floor, L.rect[3] + 2);
+      const gap = above ? above.rect[1] - L.rect[3] : Infinity;
+      if ((isSmallFooter && (!above || gap > 6 || above.size > L.size + 1)) || (isRunningFooter && (!above || gap > 14))) {
+        floor = Math.max(floor, L.rect[3] + 2);
+      }
     }
     // the header zone: the top 8 % (running titles, document numbers) – what continues from the page before goes under it
     const ceil = (v ? v[3] : 792) - h * 0.08;
@@ -90,7 +107,7 @@ export function pageCtx(entry) {
 }
 // every drawing on the page as a box: painted paths (rules, boxes, shapes), pictures, embedded drawings (forms)
 export async function graphics(page) {
-  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.5.4');
+  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.5.5');
   const ol = await page.getOperatorList(), out = [];
   let m = [1, 0, 0, 1, 0, 0]; const st = [];
   const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
@@ -387,7 +404,7 @@ export function layout(ctx, objs, opts = {}) {
   for (const s of sources) { const t = tableAt(ctx, s.cover); if (t) { s.table = t; s.by = rowBottom(t, s.cover); } }
   const owned = new Set(); for (const o of edits) for (const id of (o.lineIds || [o.lineId])) owned.add(id);
   for (const L of ctx.lines) if (L.split && owned.has(L.split)) owned.add(L.id); // (a header split by its columns: its parts, when the line was edited)
-  const below = (t, sb, whole) => (whole ? t.box[3] <= sb[1] + 1 : center(t.box)[1] < sb[1]) && xover(sb, t.box) && (whole ? t.box[1] >= ctx.floor : t.box[3] >= ctx.floor); // a block reaching into the footer zone stays
+  const below = (t, sb, whole) => (whole ? t.box[3] <= sb[1] + 1 : center(t.box)[1] < sb[1]) && xover(sb, t.box) && t.box[1] >= ctx.floor - 0.5; // lines and blocks in the footer zone never move
   const dyOf = (t, whole, self) => {
     let d = 0;
     for (const s of sources) {
@@ -620,8 +637,8 @@ async function pullBackSavedCarry(e, next, ctx, P) {
   if (!meta?.length) return false;
   const rec = meta.find(m => m.from === e.idx && m.to === next.idx && !m._pulled);
   if (!rec || !rec.items?.length) return false;
-  // Compute post-shrink footer floor (excluding P.owned covered lines that may have masked the gap above the footer before shrinking)
-  let effFloor = ctx.floor;
+  // Compute post-shrink footer floor (combining ctx.floor, saved rec.floor, and any remaining small footer lines)
+  let effFloor = Math.max(ctx.floor, rec.floor || 0);
   const remaining = ctx.lines.filter(L => !L.ocr && !P.owned.has(L.id)).map(L => {
     const dy = P.lineDy.get(L.id) || 0;
     return { y0: L.rect[1] + dy, y1: L.rect[3] + dy, size: L.size, str: L.str };
@@ -753,7 +770,7 @@ async function carryTo(pv, e, next, c1, items) {
       o.id = uid(); made.push(o);
     }
     const h = y - cur + (made.length ? (made[0].size || 10) * 0.6 : 0);
-    for (const o of made) { o.carried = { from: e.key, y, h: +h.toFixed(2), ...(o.nLines > 1 ? { lines: o.nLines } : {}) }; delete o.nLines; }
+    for (const o of made) { o.carried = { from: e.key, y, h: +h.toFixed(2), floor: +c1.floor.toFixed(2), ...(o.nLines > 1 ? { lines: o.nLines } : {}) }; delete o.nLines; }
   }
   const now = JSON.stringify(made.map(o => [o.text ?? o.block?.box, o.rect.map(v => +v.toFixed(1)), o.spans || null]));
   if (now === was) return false;
