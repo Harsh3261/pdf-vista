@@ -1,4 +1,4 @@
-@import url('fonts.css?v=1.4.5');
+@import url('fonts.css?v=1.4.6');
 :root {
   /* PDF Vista — Obsidian Carbon & Burnished Copper (Dark; every text ≥ 4.5:1) */
   --bg: #0d0d10; --panel: #141418; --raised: #1c1c22; --raised2: #25252d; --line: #282832; --line2: #393947;
@@ -894,3 +894,8 @@ body.night-pages .page { filter: invert(.91) hue-rotate(180deg) contrast(.96); }
 .cam-tray-btn.del { color: #ff8a80; border-color: rgba(255,138,128,.35); }
 .cam-tray-filter { display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 10px 10px 8px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09); }
 .cam-tray-modes { max-width: 100%; justify-content: flex-start; padding: 0 4px; }
+
+/* PWA Update Available — Reload toast */
+.upd-toast { position: fixed; right: 16px; bottom: max(18px, calc(env(safe-area-inset-bottom) + 14px)); z-index: 410; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 999px; background: var(--panel); border: 1px solid var(--accent); color: var(--text); box-shadow: 0 10px 30px rgba(0,0,0,.42); font: 600 13px var(--font); animation: vistaPop .18s ease-out; }
+.upd-toast .upd-msg { white-space: nowrap; }
+@media (max-width: 600px) { .upd-toast { left: 12px; right: 12px; justify-content: space-between; bottom: max(76px, calc(env(safe-area-inset-bottom) + 70px)); } }
