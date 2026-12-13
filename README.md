@@ -13,6 +13,10 @@ Built by Harsh Patel · Evolved from [PDF Studio](https://github.com/Harsh3261/p
 - **One-Click Header Theme Switcher:** Toggle between Light and Dark mode anytime without leaving your document (synced with Auto/Light/Dark appearance settings).
 - **Keyboard Shortcuts Cheat Sheet (`?`):** Quick-reference modal for all editing, navigation, zoom, and selection shortcuts.
 - **Scrollable Toolbars with Navigation Arrows:** Both the desktop tool strip and the contextual options bar show frosted `‹` / `›` scroll arrows and support mouse-wheel horizontal scrolling whenever tools extend beyond the viewport.
+- **Cross-Page Copy & Paste (`Ctrl+C` / `Ctrl+V`) + Clipboard Image Paste:** Copy any stamp, signature, text box, shape, or annotation and paste it onto any page, or press `Ctrl+V` to paste screenshots/images directly from your clipboard onto the current page.
+- **Layer Ordering (`Front` / `Back`):** Reorder overlapping stamps, signatures, whiteout boxes, text, and images directly from the options bar (saved in exact z-order with full Undo support).
+- **Night Reading Mode & 2-Page Spread View (`View` tab):** Toggle eye-comfort inverted page reading (display-only, never alters saved PDFs) and side-by-side 2-page spread viewing on desktop.
+- **One-Click Duplicate Page (`Pages` tab):** Clone any page (including templates, forms, and annotations) right from the ribbon.
 - **Fixed Blank-Page OCR Crash:** Running *Export → Searchable (OCR)* on blank pages no longer crashes (`Cannot read properties of undefined (reading 'asset')`), fast-paths empty blank pages immediately, and can read text inside images pasted onto blank pages.
 - **Full Light & Dark Contrast Audit & Accessibility Polish:** Fixed Light-mode contrast on the header **Save** button (resolved `.lbl` CSS collision), error toasts, danger buttons, validation messages, camera keep button, and ISIR/Batch badges; hid `#docTitle` when no file is open; hid selection handles while typing; ensured side sheets open at scroll top; removed `maximum-scale=1`; and isolated Service Worker caches & IndexedDB (`pdfvista`).
 

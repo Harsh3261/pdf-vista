@@ -1,12 +1,12 @@
 // Pointer interaction for every tool: create, select, move, resize.
-import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.1.0';
-import { S, checkpoint, emit, textLines, charOffsets, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.1.0';
+import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.2.0';
+import { S, checkpoint, emit, textLines, charOffsets, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.2.0';
 const RC = () => P.report?.color || '#ffd400';
 const inkOn = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.55 ? '#111111' : '#ffffff'; };
-import { V, viewFor, redraw } from './viewer.js?v=1.1.0';
-import { objBBox, translateObj, resizeObj, fitText, stampTextWidth, RESIZABLE } from './objects.js?v=1.1.0';
-import * as SH from './shapes.js?v=1.1.0';
-import * as Measure from './measure.js?v=1.1.0';
+import { V, viewFor, redraw } from './viewer.js?v=1.2.0';
+import { objBBox, translateObj, resizeObj, fitText, stampTextWidth, RESIZABLE } from './objects.js?v=1.2.0';
+import * as SH from './shapes.js?v=1.2.0';
+import * as Measure from './measure.js?v=1.2.0';
 
 export const DEFAULTS = {
   highlight: { color: '#ffd84d', opacity: 0.45 }, underline: { color: '#1f6bff', opacity: 1 }, strike: { color: '#e5383b', opacity: 1 },
@@ -49,6 +49,43 @@ export function duplicateSelected() {
   if (c.type === 'field') c.name = c.name + '_copy';
   if (c.measure?.ref) c.measure = { img: c.measure.img }; // a copy of the scale reference is a measure, not a second reference
   e.objs.push(c); emit('objs', e.key); select(e.key, c.id);
+}
+let clip = null;
+export const hasClipboard = () => !!clip;
+export function copySelected() {
+  const o = V.selected && findObj(V.selPage, V.selected);
+  if (!o || o.base || o.carried) return false;
+  clip = { obj: structuredClone(o), srcPage: V.selPage, n: 0 };
+  return true;
+}
+export function pasteSelected() {
+  if (!clip || !S.pages.length) return false;
+  const e = S.pages[V.current] || S.pages[0]; if (!e) return false;
+  checkpoint();
+  const c = structuredClone(clip.obj);
+  c.id = uid();
+  clip.n++;
+  if (e.key === clip.srcPage || clip.n > 1) translateObj(c, 14 * clip.n, -14 * clip.n);
+  if (c.type === 'field') c.name = c.name + '_copy';
+  if (c.measure?.ref) c.measure = { img: c.measure.img };
+  e.objs.push(c);
+  emit('objs', e.key);
+  select(e.key, c.id);
+  return true;
+}
+export function reorderSelected(dir) {
+  const o = V.selected && findObj(V.selPage, V.selected);
+  if (!o || o.base) return false;
+  const e = entryOf(V.selPage); if (!e) return false;
+  const idx = e.objs.indexOf(o); if (idx < 0) return false;
+  const baseCount = e.objs.filter(x => x.base).length;
+  const target = dir === 'front' ? e.objs.length - 1 : baseCount;
+  if (idx === target) return false;
+  checkpoint();
+  e.objs.splice(idx, 1);
+  if (dir === 'front') e.objs.push(o); else e.objs.splice(baseCount, 0, o);
+  emit('objs', e.key);
+  return true;
 }
 export function addObj(entry, o, keepTool) {
   checkpoint();
@@ -356,7 +393,7 @@ async function sigFieldAt(pv, x, y) {
   const inside = (r) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
   const f = pv.entry.objs.find(o => o.type === 'field' && o.sub === 'sig' && inside(o.rect));
   if (f) return f.rect;
-  const { pageAnnots } = await import('./state.js?v=1.1.0');
+  const { pageAnnots } = await import('./state.js?v=1.2.0');
   const a = (await pageAnnots(pv.entry)).find(a => a.fieldType === 'Sig' && inside(a.rect));
   return a ? a.rect : null;
 }

@@ -1,4 +1,4 @@
-@import url('fonts.css?v=1.1.0');
+@import url('fonts.css?v=1.2.0');
 :root {
   /* PDF Vista — Obsidian Slate & Blueprint Cobalt (Dark) */
   --bg: #0c1017; --panel: #111722; --raised: #182030; --raised2: #202a3d; --line: #232e42; --line2: #314059;
@@ -811,3 +811,8 @@ body.inl-docked #toast { top: auto !important; bottom: calc(var(--safe-b, 0px) +
 .sheet-head h2 { font-family: var(--display); font-size: 16.5px; letter-spacing: -.015em; }
 .sheet-body { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .bar-nav { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+/* Night reading (display only — saved PDF is never modified) & 2-page facing spread */
+body.night-pages .page { filter: invert(.91) hue-rotate(180deg) contrast(.96); }
+@media (min-width: 900px) {
+  #pages.spread { display: grid; grid-template-columns: repeat(2, max-content); justify-content: center; align-items: start; gap: 16px; }
+}

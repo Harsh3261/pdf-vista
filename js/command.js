@@ -1,7 +1,7 @@
 // Quick Command Palette (Ctrl/⌘+K) and Keyboard Shortcuts modal (?) for PDF Vista.
-import { $, el } from './lib.js?v=1.1.0';
-import { icon } from './icons.js?v=1.1.0';
-import { modal } from './ui.js?v=1.1.0';
+import { $, el } from './lib.js?v=1.2.0';
+import { icon } from './icons.js?v=1.2.0';
+import { modal } from './ui.js?v=1.2.0';
 
 const SYNONYMS = {
   '@ocr': 'searchable scan text reader tesseract',
@@ -16,6 +16,9 @@ const SYNONYMS = {
   '@word': 'docx export convert microsoft',
   '@excel': 'xlsx spreadsheet table convert',
   '@pdfa': 'archive iso long term preservation',
+  '@night': 'dark reading invert eye comfort night mode',
+  '@spread': 'two page facing side by side book spread',
+  '@duppage': 'duplicate clone copy page',
   balloon: 'isir dimension tolerance quality inspection',
   '@isir': 'balloon quality table report inspection',
 };
@@ -137,6 +140,8 @@ export function initCommandUI(ctx) {
       ['Save PDF', `${m} + S`],
       ['Search text in PDF', `${m} + F`],
       ['Undo / Redo', `${m} + Z / ${m} + Shift + Z`],
+      ['Copy / Paste item across pages', `${m} + C / ${m} + V`],
+      ['Paste screenshot / image from clipboard', `${m} + V`],
       ['Duplicate selected item', `${m} + D`],
       ['Delete selected item', 'Delete / Backspace'],
       ['Nudge selected item (1 pt / 10 pt)', 'Arrows / Shift + Arrows'],
