@@ -12,8 +12,8 @@
 //   or into the footer, is marked red. On screen a moved block is shown as the page's own picture of it, moved; when
 //   saved, the page's own drawing operators and letters are moved (exactly: nothing is redrawn).
 // Everything here is recomputed from the page as it is (no hidden state but the amounts already applied: flowDy).
-import { S, ASC, lineH, lookOf, isInert, layoutLines, layoutRich, textLines, pageMeta, effView, srcById } from './state.js?v=1.5.2';
-import { padRect, uid, PL } from './lib.js?v=1.5.2';
+import { S, ASC, lineH, lookOf, isInert, layoutLines, layoutRich, textLines, pageMeta, effView, srcById } from './state.js?v=1.5.3';
+import { padRect, uid, PL } from './lib.js?v=1.5.3';
 
 export const hooks = {}; // lineObject(pv, L) → { o } (panels.js), redraw(key), toast(msg, err)
 const ctxs = new Map(), ready = new Map(); // page key → Promise<context> / the context once known
@@ -87,7 +87,7 @@ export function pageCtx(entry) {
 }
 // every drawing on the page as a box: painted paths (rules, boxes, shapes), pictures, embedded drawings (forms)
 export async function graphics(page) {
-  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.5.2');
+  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.5.3');
   const ol = await page.getOperatorList(), out = [];
   let m = [1, 0, 0, 1, 0, 0]; const st = [];
   const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
@@ -144,7 +144,7 @@ export function paragraphOf(all, L, rules = []) {
     return true;
   }; // same column
   const ruled = (a, b) => { const hi = Math.max(a.y, b.y), lo = Math.min(a.y, b.y); return rules.some(r => (r[1] + r[3]) / 2 < hi && (r[1] + r[3]) / 2 > lo && r[0] < Math.min(right(a), right(b)) && r[2] > Math.max(a.x, b.x)); }; // a rule between them
-  const cand = all.filter(a => a === L || (like(a) && near(a, L)));
+  const cand = all.filter(a => a === L || (like(a) && (near(a, L) || (a.x <= L.x + L.size * 0.6 && L.x - a.x <= L.size * 3.5 && a.x + a.w <= L.x + L.w + L.size * 2))));
   cand.sort((a, b) => b.y - a.y);
   const i0 = cand.indexOf(L);
   const P = [L]; let lead = null;
@@ -237,7 +237,7 @@ export function deltaOf(o) {
   const n0 = o.para?.n || 1;
   if (o.text === o.orig && !o.para) return 0;
   if (o.para && o.look0 === lookOf(o)) return 0; // (as it was: nothing moves, whatever a font still loading measures)
-  const n = Math.max(1, layoutLines(o).length);
+  const n = (o.pulledCover && !o.text) ? 0 : Math.max(1, layoutLines(o).length);
   return (n - n0) * lineH(o);
 }
 const xover = (a, b) => {
@@ -441,8 +441,8 @@ export function layout(ctx, objs, opts = {}) {
   const hits = (r, b) => b[0] < r[2] && b[2] > r[0] && b[1] < r[3] - 0.5 && b[3] > r[1] + 0.5;
   const contains = (b, r) => b[0] <= r[0] + 0.5 && b[1] <= r[1] + 0.5 && b[2] >= r[2] - 0.5 && b[3] >= r[3] - 0.5;
   const bad = (r0, d) => { if (!d) return false; const r = [r0[0], r0[1] + d, r0[2], r0[3] + d]; return r[1] < ctx.floor || still.some(b => b !== r0 && hits(r, b) && !contains(b, r0)); };
-  // with a page after it (opts.carry): lines originally ABOVE the footer zone that get pushed past it go on to the next page – never pre-existing footer lines
-  const offLines = new Set(opts.carry ? ctx.lines.filter(L => !owned.has(L.id) && !ctx.inBlock.has(L.id) && L.rect[1] >= ctx.floor - 0.5 && (lineDy.get(L.id) || 0) < 0 && (L.rect[1] + L.rect[3]) / 2 + lineDy.get(L.id) < ctx.floor).map(L => L.id) : []);
+  // with a page after it (opts.carry): lines originally ABOVE the footer zone whose bottom edge is pushed into the footer go on to the next page (matches bad()'s bottom-edge check so lines never strand red at the bottom)
+  const offLines = new Set(opts.carry ? ctx.lines.filter(L => !owned.has(L.id) && !ctx.inBlock.has(L.id) && L.rect[1] >= ctx.floor - 0.5 && (lineDy.get(L.id) || 0) < 0 && L.rect[1] + lineDy.get(L.id) < ctx.floor).map(L => L.id) : []);
   const overLines = new Set(ctx.lines.filter(L => !ctx.inBlock.has(L.id) && !offLines.has(L.id) && bad(L.rect, lineDy.get(L.id))).map(L => L.id));
   // a table or picture pushed past the footer zone, with a page after it (2.43.6): it goes on to that page whole – not
   // one that stretches (a row grown inside it stays, marked), not one too tall for a page's body
@@ -579,7 +579,7 @@ export async function reconcile(pv) {
       nextChanged = await carryTo(pv, e, next, ctx, carry ? [...tails, ...ctx.lines.filter(L => P.offLines.has(L.id)).map(L => ({ L, top: L.rect[3] + (P.lineDy.get(L.id) || 0) })), ...[...P.offBlocks].map(k => ({ B: ctx.blocks[k], top: ctx.blocks[k][3] + (P.blockDy[k] || 0) }))] : []);
       const shrinkDelta = P.sources.reduce((s, x) => s + (x.delta < 0 ? -x.delta : 0), 0);
       if (shrinkDelta > 8 && !tails.length && !P.offLines.size) {
-        const pulled = await pullBackSavedCarry(e, next, ctx, shrinkDelta);
+        const pulled = await pullBackSavedCarry(e, next, ctx, P);
         if (pulled) { changed = true; nextChanged = true; }
       }
     }
@@ -610,16 +610,17 @@ async function savedCarryFor(src) {
     return savedCarryCache.get(src);
   } catch { savedCarryCache.set(src, null); return null; }
 }
-async function pullBackSavedCarry(e, next, ctx, shrinkDelta) {
+async function pullBackSavedCarry(e, next, ctx, P) {
   if (!e.src || e.src !== next.src) return false;
   const src = srcById(e.src);
   const meta = await savedCarryFor(src);
   if (!meta?.length) return false;
   const rec = meta.find(m => m.from === e.idx && m.to === next.idx && !m._pulled);
   if (!rec || !rec.items?.length) return false;
+  // Use P.owned and P.lineDy so we measure below the NEW shrunk text, never below the old covered lines
   const activeBottoms = [
-    ...e.objs.filter(o => o.type === 'textedit' && !o.gone && !o.pulledBack).map(o => o.rect[1]),
-    ...ctx.lines.filter(L => L.rect[1] >= ctx.floor - 0.5 && !e.objs.some(o => o.type === 'textedit' && (o.lineId === L.id || (o.lineIds || []).includes(L.id)))).map(L => L.rect[1]),
+    ...e.objs.filter(o => o.type === 'textedit' && !o.gone && !o.pulledBack && !o.pulledCover && (o.text || '').trim()).map(o => o.rect[1]),
+    ...ctx.lines.filter(L => L.rect[1] >= ctx.floor - 0.5 && !P.owned.has(L.id)).map(L => L.rect[1] + (P.lineDy.get(L.id) || 0)),
   ];
   const startY = (activeBottoms.length ? Math.min(...activeBottoms) : ctx.ceil) - 6;
   const availH = Math.max(0, startY - ctx.floor);
@@ -630,7 +631,7 @@ async function pullBackSavedCarry(e, next, ctx, shrinkDelta) {
   for (const it of rec.items) {
     const ih = Math.max(8, it.rect[3] - it.rect[1]);
     const gap = prevTop != null ? Math.max(0, prevTop - it.rect[3]) : 0;
-    if (curY - gap - ih < ctx.floor - 2 && pulledItems.length) break;
+    if (curY - gap - ih < ctx.floor + 2) break; // strictly above footer zone
     curY -= gap;
     const nr = [it.rect[0], curY - ih, it.rect[2], curY];
     pulledItems.push({ ...it, rect: nr });
@@ -638,14 +639,39 @@ async function pullBackSavedCarry(e, next, ctx, shrinkDelta) {
     curY -= ih;
   }
   if (!pulledItems.length) return false;
+  const srcSlice = rec.items.slice(0, pulledItems.length);
   const coveredRect = [
-    Math.min(...rec.items.slice(0, pulledItems.length).map(it => it.rect[0])) - 2,
-    Math.min(...rec.items.slice(0, pulledItems.length).map(it => it.rect[1])) - 2,
-    Math.max(...rec.items.slice(0, pulledItems.length).map(it => it.rect[2])) + 2,
-    Math.max(...rec.items.slice(0, pulledItems.length).map(it => it.rect[3])) + 2,
+    Math.min(...srcSlice.map(it => it.rect[0])) - 2,
+    Math.min(...srcSlice.map(it => it.rect[1])) - 2,
+    Math.max(...srcSlice.map(it => it.rect[2])) + 2,
+    Math.max(...srcSlice.map(it => it.rect[3])) + 2,
   ];
+  // Remove the pulled-back lines from next using a real empty textedit so textstrip removes their PDF text operators on save
+  // AND next's flow shifts remaining content up + cascades pull-back from next+1!
+  const ctx2 = await pageCtx(next);
+  const coveredLines = ctx2 ? ctx2.lines.filter(L => {
+    const cy = (L.rect[1] + L.rect[3]) / 2, cx = (L.rect[0] + L.rect[2]) / 2;
+    return cx >= coveredRect[0] - 4 && cx <= coveredRect[2] + 4 && cy >= coveredRect[1] - 2 && cy <= coveredRect[3] + 2;
+  }) : [];
   next.objs = next.objs.filter(o => !o.pulledCover || o.pulledCover !== e.key);
-  next.objs.push({ id: uid(), type: 'whiteout', rect: coveredRect, color: '#ffffff', pulledCover: e.key });
+  if (coveredLines.length) {
+    const avgSz = coveredLines.reduce((s, L) => s + (L.size || 10), 0) / coveredLines.length;
+    const lead = coveredLines.length > 1 ? Math.abs(coveredLines[0].y - coveredLines[coveredLines.length - 1].y) / (coveredLines.length - 1) : avgSz * 1.2;
+    next.objs.push({
+      id: uid(), type: 'textedit',
+      lineId: coveredLines[0].id,
+      para: { n: coveredLines.length, ids: coveredLines.map(L => L.id) },
+      orig: coveredLines.map(L => L.str).join('\n'),
+      text: '',
+      family: 'sans', size: +avgSz.toFixed(2), lead: +Math.max(avgSz * 1.05, lead).toFixed(2),
+      color: '#000000', coverColor: '#ffffff', rot: 0,
+      cover: coveredRect,
+      rect: [coveredRect[0], coveredRect[3], coveredRect[0] + 1, coveredRect[3]],
+      pulledCover: e.key,
+    });
+  } else {
+    next.objs.push({ id: uid(), type: 'whiteout', rect: coveredRect, color: '#ffffff', pulledCover: e.key });
+  }
   e.objs = e.objs.filter(o => !o.pulledBack);
   for (const it of pulledItems) e.objs.push({ id: uid(), type: 'text', ...it, rot: 0, pulledBack: true });
   rec._pulled = true;
