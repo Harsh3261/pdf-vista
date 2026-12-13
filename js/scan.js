@@ -1,12 +1,12 @@
 // Scan mode (Adobe Scan-style), all on the device: find the page's edges, straighten it (perspective), clean it up
 // (white page / grayscale / black & white / original) with contrast and sharpen, add it as a PDF page.
-import { $, el, uid, clamp, freeCanvas, PL, accentColor, pdfjsLib, findBytes } from './lib.js?v=1.4.4';
-import { S, emit, checkpoint } from './state.js?v=1.4.4';
-import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.4.4';
-import { icon } from './icons.js?v=1.4.4';
-import { startDoc, showEmpty, updateChrome } from './app.js?v=1.4.4';
-import { scrollToPage } from './viewer.js?v=1.4.4';
-import * as Live from './livescan.js?v=1.4.4';
+import { $, el, uid, clamp, freeCanvas, PL, accentColor, pdfjsLib, findBytes } from './lib.js?v=1.4.5';
+import { S, emit, checkpoint } from './state.js?v=1.4.5';
+import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.4.5';
+import { icon } from './icons.js?v=1.4.5';
+import { startDoc, showEmpty, updateChrome } from './app.js?v=1.4.5';
+import { scrollToPage } from './viewer.js?v=1.4.5';
+import * as Live from './livescan.js?v=1.4.5';
 export { Live };
 
 // ---------------- image maths (pure; also used by the tests) ----------------
@@ -661,7 +661,7 @@ async function imageOf(asset) {
 // – evening out its shadows like a page scanned here (2.46.6). Its own image, at up to 3000 px; what was put on it
 // stays; Undo puts the PDF page back.
 async function pictureFromPdfPage(e) {
-  const Ocr = await import('./ocr.js?v=1.4.4'), St = await import('./state.js?v=1.4.4');
+  const Ocr = await import('./ocr.js?v=1.4.5'), St = await import('./state.js?v=1.4.5');
   if (await Ocr.pageHasText(e)) return null; // (text on it: a real PDF page – or a searchable scan, whose text would be lost)
   const m = await St.pageMeta(e), page = m.page; if (!page) return null;
   const ol = await page.getOperatorList(), O = pdfjsLib.OPS;
@@ -670,7 +670,7 @@ async function pictureFromPdfPage(e) {
   const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
   await page.render({ canvasContext: g, viewport: vp }).promise;
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92)); freeCanvas(c); if (!blob) return null;
-  const App = await import('./app.js?v=1.4.4'), a = await App.fileToAsset(new File([blob], 'page.jpg', { type: 'image/jpeg' }));
+  const App = await import('./app.js?v=1.4.5'), a = await App.fileToAsset(new File([blob], 'page.jpg', { type: 'image/jpeg' }));
   checkpoint();
   const w = vp0.width, h = vp0.height;
   Object.assign(e, { src: null, idx: 0, blank: { w, h }, scan: true }); // (a scan: its look starts as a scan's – light evened out)
@@ -720,6 +720,26 @@ export async function adjustPage(e) {
     emit('pages'); S.dirty = true; updateChrome(); closeSheet();
     toast(failed ? `${done} page${done === 1 ? '' : 's'} changed; ${failed} could not be (not enough memory).` : `${done === 1 ? 'Page' : `${done} pages`} changed – Undo puts ${done === 1 ? 'it' : 'them'} back.`, !!failed);
   }
+}
+export async function reapplyFilterToPages(entries, mode) {
+  let done = 0;
+  for (const p of entries) {
+    const bo = p?.objs?.find(o => o.base && o.type === 'image'); if (!bo) continue;
+    const img = await imageOf(p.look?.src || bo.asset).catch(() => null); if (!img) continue;
+    const adj = { ...ADJ0, ...(p.look?.adj || {}) };
+    const contrast = p.look?.contrast ?? prefs.contrast ?? 0.5;
+    const sharpen = p.look?.sharpen ?? prefs.sharpen ?? 0.5;
+    const make = (scale) => { try { return enhance(img, mode, contrast, sharpen, { adj, scale }); } catch (er) { if (scale > 1 && er instanceof RangeError) return null; throw er; } };
+    const res = (mode === 'bw' ? make(2) : null) || make(1);
+    const enc = await encodeImg(res, mode === 'bw' ? 'image/png' : 'image/jpeg', OUT_Q); if (!enc) continue;
+    const id = uid('a'); S.assets.set(id, { id, ...enc, ...(mode === 'bw' ? { bw: true } : {}) });
+    bo.asset = id;
+    p.look = { ...(p.look || {}), src: p.look?.src || null, mode, contrast, sharpen, adj };
+    if (!p.look.src) delete p.look.src;
+    done++;
+  }
+  if (done) { emit('pages'); S.dirty = true; updateChrome(); }
+  return done;
 }
 export async function pushScanPage(flatImg, mode, contrast, sharpen, { scroll = true } = {}) {
   const pre = arguments[4] && arguments[4].enhanced;
@@ -889,7 +909,7 @@ export function spreadQuad(img, q0) {
 // open nothing is read (it would slow the camera down).
 export function readScans() {
   if (Live.liveState()?.running) return;
-  import('./ocr.js?v=1.4.4').then(O => O.autoRead(() => !Live.liveState()?.running, (e) => nameFromScan(e))).catch(() => { });
+  import('./ocr.js?v=1.4.5').then(O => O.autoRead(() => !Live.liveState()?.running, (e) => nameFromScan(e))).catch(() => { });
 }
 // A new scan is named from its first page: the date and the page's heading (the biggest words near its top), e.g.
 // "2026-12-10 Laboratory Requisition.pdf" – only while it still has the name it was given ("Scan.pdf"); the name can

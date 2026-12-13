@@ -2,15 +2,15 @@
 // video several times a second; when the page holds still it is captured on its own, straightened and cleaned, and the
 // camera waits for the next page (a page that changed, or one brought back after the view lost it). Shutter, Auto on/off
 // and Retake work by hand; the phone's own camera app and the photo library stay one tap away.
-import { $, el, svgEl, isIOS, freeCanvas } from './lib.js?v=1.4.4';
-import { S, emit } from './state.js?v=1.4.4';
-import { toast } from './ui.js?v=1.4.4';
-import { icon } from './icons.js?v=1.4.4';
-import { showEmpty, updateChrome } from './app.js?v=1.4.4';
-import { scrollToPage } from './viewer.js?v=1.4.4';
-import { detectQuad, refineQuad, orderQuad, outSize, warp, straighten, pushScanPage, prefs, MODES, enhance, sharpness, lightOf, lookControls, turnImage, rememberLook, loupe, OUT_SIDE, addScanned, scanKind, kindControls, spreadQuad, readScans } from './scan.js?v=1.4.4';
-import * as Report from './report.js?v=1.4.4';
-import * as Ocr from './ocr.js?v=1.4.4';
+import { $, el, svgEl, isIOS, freeCanvas } from './lib.js?v=1.4.5';
+import { S, emit } from './state.js?v=1.4.5';
+import { toast } from './ui.js?v=1.4.5';
+import { icon } from './icons.js?v=1.4.5';
+import { showEmpty, updateChrome } from './app.js?v=1.4.5';
+import { scrollToPage } from './viewer.js?v=1.4.5';
+import { detectQuad, refineQuad, orderQuad, outSize, warp, straighten, pushScanPage, prefs, MODES, enhance, sharpness, lightOf, lookControls, turnImage, rememberLook, loupe, OUT_SIDE, addScanned, scanKind, kindControls, spreadQuad, readScans, reapplyFilterToPages } from './scan.js?v=1.4.5';
+import * as Report from './report.js?v=1.4.5';
+import * as Ocr from './ocr.js?v=1.4.5';
 
 const DETECT = 400;     // long side (px) of the frame copy the outline is traced on
 const STILL_MS = 900;   // the page must hold still this long before an automatic capture
@@ -112,17 +112,34 @@ export async function openLive(opts = {}) {
   autoB.onclick = () => { c.auto = !c.auto; autoB.setAttribute('aria-pressed', String(c.auto)); autoB.querySelector('span:last-child').textContent = c.auto ? 'Auto' : 'Manual'; c.hist = []; c.hintHold = 0; c.hint(c.auto ? 'Auto capture on — hold over a page' : 'Manual capture — tap the shutter', 1600); };
   retake.onclick = () => retakeLast();
   reviewB.onclick = () => { c.review = !c.review; try { localStorage.setItem('pdfvista.camReview', c.review ? '1' : '0'); } catch { } reviewB.setAttribute('aria-pressed', String(c.review)); reviewB.textContent = c.review ? 'Review' : 'Quick'; c.hint(c.review ? 'Review on — check each page after capture' : 'Quick scan — pages added automatically', 1600); };
-  doneB.onclick = () => closeLive(); thumb.onclick = () => closeLive();
+  doneB.onclick = () => closeLive(); thumb.onclick = () => { if (c.pages.length) openSessionTray(); };
   c.zoom = 1;
-  { const pts = new Map(); let pin = null;
-    stage.addEventListener('pointerdown', (e) => { pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 2) { const [a, b] = [...pts.values()]; pin = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: c.zoom }; } });
-    stage.addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, [e.clientX, e.clientY]); if (pin && pts.size >= 2) { const [a, b] = [...pts.values()]; setZoom(pin.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.max(1, pin.d)); } });
-    const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pin = null; }; stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+  { const pts = new Map(); let pin = null, tapStart = null;
+    stage.addEventListener('pointerdown', (e) => {
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (pts.size === 1) tapStart = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+      else tapStart = null;
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pin = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: c.zoom }; }
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, [e.clientX, e.clientY]);
+      if (tapStart && tapStart.id === e.pointerId && Math.hypot(e.clientX - tapStart.x, e.clientY - tapStart.y) > 12) tapStart.moved = true;
+      if (pin && pts.size >= 2) { const [a, b] = [...pts.values()]; setZoom(pin.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / Math.max(1, pin.d)); }
+    });
+    const up = (e) => {
+      const wasTap = tapStart && tapStart.id === e.pointerId && !tapStart.moved && !pin && pts.size === 1 && (performance.now() - tapStart.t < 400);
+      pts.delete(e.pointerId); if (pts.size < 2) pin = null;
+      if (wasTap && !c.pending && !c.trayBox && c.stream) tapToFocus(e.clientX, e.clientY, stage);
+      if (!pts.size) tapStart = null;
+    };
+    stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
     stage.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); setZoom(c.zoom * Math.exp(-e.deltaY / 300)); }, { passive: false }); }
   root.querySelector('[data-act="cam-close"]').onclick = () => closeLive();
   photosBtn.onclick = () => { closeLive(); $(photo ? '#fileReport' : '#fileScanPick').click(); };
   nativeBtn.onclick = () => { closeLive(); $(photo ? '#fileReport' : '#fileScan').click(); };
   c.onKey = (e) => {
+    if (c.trayBox) { if (e.key === 'Escape') { e.preventDefault(); closeSessionTray(); } return; }
     if (c.reviewBox?.classList.contains('adjusting')) { if (e.key === 'Escape') { e.preventDefault(); c.reviewBox.querySelector('[data-act="cam-adjust-cancel"]')?.click(); } return; }
     if (c.pending) { if (e.key === 'Escape') { e.preventDefault(); reviewAct('retake'); } else if (e.key === 'Enter' && !e.target.closest?.('button')) { e.preventDefault(); reviewAct('keep'); } return; }
     if (e.key === 'Escape') { e.preventDefault(); closeLive(); } else if ((e.key === ' ' || e.key === 'Enter') && e.target === document.body) { e.preventDefault(); capture('hand'); } };
@@ -592,4 +609,128 @@ function retakeLast() {
   c.thumb.classList.toggle('empty', !last); if (last) { c.thumb.querySelector('img').src = S.assets.get(last.asset)?.url || ''; c.thumb.querySelector('.cam-count').textContent = String(c.pages.length); }
   c.doneB.textContent = c.pages.length ? `Done (${c.pages.length})` : 'Done'; c.retake.hidden = !c.pages.length;
   c.hint('Last page removed – hold the page still to capture it again', 2500);
+}
+
+// Tap-to-focus visual ring + hardware pointsOfInterest request when supported
+function tapToFocus(clientX, clientY, stage) {
+  const c = cam; if (!c) return;
+  const r = stage.getBoundingClientRect();
+  const lx = clientX - r.left, ly = clientY - r.top;
+  stage.querySelectorAll('.cam-focus-ring').forEach(n => n.remove());
+  const ring = el('div', { class: 'cam-focus-ring', 'aria-hidden': 'true' });
+  ring.style.left = lx + 'px'; ring.style.top = ly + 'px';
+  stage.append(ring);
+  setTimeout(() => ring.remove(), 750);
+  try {
+    const tr = c.stream?.getVideoTracks?.()[0];
+    if (tr && r.width > 0 && r.height > 0) {
+      const nx = Math.max(0, Math.min(1, lx / r.width)), ny = Math.max(0, Math.min(1, ly / r.height));
+      tr.applyConstraints({ advanced: [{ pointsOfInterest: [{ x: nx, y: ny }], focusMode: 'continuous' }] }).catch(() => {});
+    }
+  } catch { }
+}
+
+function syncThumbBadge() {
+  const c = cam; if (!c) return;
+  const last = c.pages.at(-1);
+  c.thumb.classList.toggle('empty', !last);
+  if (last) {
+    const entry = S.pages.find(p => p.key === last.key);
+    const bo = entry?.objs?.find(o => o.base && o.type === 'image');
+    const url = (bo && S.assets.get(bo.asset)?.url) || S.assets.get(last.asset)?.url || last.url || '';
+    c.thumb.querySelector('img').src = url;
+    c.thumb.querySelector('.cam-count').textContent = String(c.pages.length);
+  }
+  c.doneB.textContent = c.pages.length ? `Done (${c.pages.length})` : 'Done';
+  c.retake.hidden = !c.pages.length;
+}
+
+function closeSessionTray() {
+  const c = cam; if (!c?.trayBox) return;
+  c.trayBox.remove(); c.trayBox = null; delete c.root.dataset.mode;
+  c.hist = []; schedule(200);
+}
+
+// Adobe Scan-style Session Tray: inspect, reorder, delete, and apply a filter to all captured pages
+function openSessionTray() {
+  const c = cam; if (!c || !c.pages.length || c.busy) return;
+  if (c.trayBox) return;
+  clearTimeout(c.timer); c.timer = 0;
+  let batchMode = prefs.mode || 'autocolor';
+
+  const grid = el('div', { class: 'cam-tray-grid', 'data-cam-tray': 'grid' });
+  const titleEl = el('div', { class: 'cam-review-top' });
+  const applyBtn = el('button', { type: 'button', class: 'cam-chip big', 'data-act': 'tray-apply-all', text: 'Apply filter to all' });
+  const modeBar = el('div', { class: 'cam-modes cam-tray-modes' },
+    ...MODES.map(([id, label]) => el('button', {
+      type: 'button', class: 'cam-chip', 'data-tray-mode': id, 'aria-pressed': String(id === batchMode), text: label,
+      onclick: () => {
+        batchMode = id;
+        modeBar.querySelectorAll('[data-tray-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.trayMode === id)));
+      }
+    }))
+  );
+
+  const render = () => {
+    titleEl.textContent = `${c.pages.length} ${c.photo ? 'photo' : 'page'}${c.pages.length === 1 ? '' : 's'} in this scan`;
+    grid.replaceChildren();
+    if (!c.pages.length) { closeSessionTray(); return; }
+    c.pages.forEach((p, idx) => {
+      const entry = S.pages.find(e => e.key === p.key);
+      const bo = entry?.objs?.find(o => o.base && o.type === 'image');
+      const url = (bo && S.assets.get(bo.asset)?.url) || S.assets.get(p.asset)?.url || p.url || '';
+      const card = el('div', { class: 'cam-tray-card', 'data-tray-idx': String(idx) },
+        el('div', { class: 'cam-tray-img' },
+          el('img', { src: url, alt: `Page ${idx + 1}` }),
+          el('span', { class: 'cam-tray-num', text: String(idx + 1) })),
+        el('div', { class: 'cam-tray-ctl' },
+          el('button', { type: 'button', class: 'cam-tray-btn', 'aria-label': 'Move left', disabled: idx === 0 ? '' : null, text: '←', onclick: () => moveItem(idx, -1) }),
+          el('button', { type: 'button', class: 'cam-tray-btn', 'aria-label': 'Move right', disabled: idx === c.pages.length - 1 ? '' : null, text: '→', onclick: () => moveItem(idx, 1) }),
+          el('button', { type: 'button', class: 'cam-tray-btn del', 'aria-label': 'Delete page', 'data-act': 'tray-del', text: '×', onclick: () => removeItem(idx) }))
+      );
+      grid.append(card);
+    });
+  };
+
+  const moveItem = (idx, dir) => {
+    const j = idx + dir;
+    if (j < 0 || j >= c.pages.length) return;
+    const a = c.pages[idx], b = c.pages[j];
+    [c.pages[idx], c.pages[j]] = [b, a];
+    const ia = S.pages.findIndex(e => e.key === a.key), ib = S.pages.findIndex(e => e.key === b.key);
+    if (ia >= 0 && ib >= 0) [S.pages[ia], S.pages[ib]] = [S.pages[ib], S.pages[ia]];
+    emit('pages'); S.dirty = true; updateChrome(); syncThumbBadge(); render();
+  };
+
+  const removeItem = (idx) => {
+    const [r] = c.pages.splice(idx, 1);
+    const i = S.pages.findIndex(e => e.key === r.key);
+    if (i >= 0) S.pages.splice(i, 1);
+    if (!S.pages.length) { showEmpty(true); S.dirty = false; } else S.dirty = true;
+    emit('pages'); updateChrome(); syncThumbBadge(); render();
+  };
+
+  applyBtn.onclick = async () => {
+    if (c.photo || !c.pages.length) return;
+    applyBtn.disabled = true; applyBtn.textContent = 'Applying…';
+    try {
+      const entries = c.pages.map(p => S.pages.find(e => e.key === p.key)).filter(Boolean);
+      const n = await reapplyFilterToPages(entries, batchMode);
+      prefs.mode = batchMode; rememberLook();
+      syncThumbBadge(); render();
+      toast(`Applied ${MODES.find(m => m[0] === batchMode)?.[1] || batchMode} filter to ${n} page${n === 1 ? '' : 's'}.`);
+    } catch (e) { toast('Could not apply filter: ' + (e.message || e), true); }
+    finally { applyBtn.disabled = false; applyBtn.textContent = 'Apply filter to all'; }
+  };
+
+  const box = el('div', { class: 'cam-tray', role: 'dialog', 'aria-label': 'Scanned pages tray' },
+    titleEl,
+    grid,
+    c.photo ? null : el('div', { class: 'cam-tray-filter' }, modeBar, applyBtn),
+    el('div', { class: 'cam-row cam-review-acts' },
+      el('button', { type: 'button', class: 'cam-chip big', 'data-act': 'tray-more', text: 'Add more', onclick: () => closeSessionTray() }),
+      el('button', { type: 'button', class: 'cam-chip big pri', 'data-act': 'tray-save', text: 'Save PDF', onclick: () => { closeSessionTray(); closeLive(); } }))
+  );
+  c.trayBox = box; c.root.dataset.mode = 'review'; c.root.append(box);
+  render();
 }
