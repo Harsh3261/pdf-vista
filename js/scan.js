@@ -1,12 +1,12 @@
 // Scan mode (Adobe Scan-style), all on the device: find the page's edges, straighten it (perspective), clean it up
 // (white page / grayscale / black & white / original) with contrast and sharpen, add it as a PDF page.
-import { $, el, uid, clamp, freeCanvas, PL, accentColor, pdfjsLib, findBytes } from './lib.js?v=2.48.0';
-import { S, emit, checkpoint } from './state.js?v=2.48.0';
-import { openSheet, closeSheet, toast, busy } from './ui.js?v=2.48.0';
-import { icon } from './icons.js?v=2.48.0';
-import { startDoc, showEmpty, updateChrome } from './app.js?v=2.48.0';
-import { scrollToPage } from './viewer.js?v=2.48.0';
-import * as Live from './livescan.js?v=2.48.0';
+import { $, el, uid, clamp, freeCanvas, PL, accentColor, pdfjsLib, findBytes } from './lib.js?v=1.0.0';
+import { S, emit, checkpoint } from './state.js?v=1.0.0';
+import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.0.0';
+import { icon } from './icons.js?v=1.0.0';
+import { startDoc, showEmpty, updateChrome } from './app.js?v=1.0.0';
+import { scrollToPage } from './viewer.js?v=1.0.0';
+import * as Live from './livescan.js?v=1.0.0';
 export { Live };
 
 // ---------------- image maths (pure; also used by the tests) ----------------
@@ -463,11 +463,11 @@ export const MODES = [['autocolor', 'Auto'], ['auto', 'Bright white'], ['color',
 export const ADJ0 = { brightness: 0, contrast: 0, shadows: 0, highlights: 0, saturation: 0, warmth: 0, sharpness: 0 };
 export const ADJ_SLIDERS = [['brightness', 'Brightness', -1, 1], ['contrast', 'Contrast', -1, 1], ['shadows', 'Shadows', -1, 1], ['highlights', 'Highlights', -1, 1], ['saturation', 'Colour', -1, 1], ['warmth', 'Warmth', -1, 1], ['sharpness', 'Sharpness', 0, 1]];
 export const neutralAdj = (a) => !a || ADJ_SLIDERS.every(([k]) => !a[k]);
-const loadAdj = () => { try { const a = JSON.parse(localStorage.getItem('pdfstudio.scanAdj') || 'null'); return a ? { ...ADJ0, ...a } : { ...ADJ0 }; } catch { return { ...ADJ0 }; } };
+const loadAdj = () => { try { const a = JSON.parse(localStorage.getItem('pdfvista.scanAdj') || 'null'); return a ? { ...ADJ0, ...a } : { ...ADJ0 }; } catch { return { ...ADJ0 }; } };
 // the default for everyone: Auto (colour kept) – once, a page look remembered from before 2.44.0 is moved to it (the old
 // default whitened colours); after that, the last choice is kept (Settings › Default scan filter, or any preset chosen)
-export const prefs = { mode: (() => { try { let m = localStorage.getItem('pdfstudio.scanMode'); if (!localStorage.getItem('pdfstudio.scanMode2')) { localStorage.setItem('pdfstudio.scanMode2', '1'); if (!m || m === 'auto') { m = 'autocolor'; localStorage.setItem('pdfstudio.scanMode', m); } } return MODES.some(([k]) => k === m) ? m : 'autocolor'; } catch { return 'autocolor'; } })(), contrast: 0.5, sharpen: 0.5, adj: loadAdj() };
-export function rememberLook() { try { localStorage.setItem('pdfstudio.scanMode', prefs.mode); localStorage.setItem('pdfstudio.scanAdj', JSON.stringify(prefs.adj)); } catch { } }
+export const prefs = { mode: (() => { try { let m = localStorage.getItem('pdfvista.scanMode'); if (!localStorage.getItem('pdfvista.scanMode2')) { localStorage.setItem('pdfvista.scanMode2', '1'); if (!m || m === 'auto') { m = 'autocolor'; localStorage.setItem('pdfvista.scanMode', m); } } return MODES.some(([k]) => k === m) ? m : 'autocolor'; } catch { return 'autocolor'; } })(), contrast: 0.5, sharpen: 0.5, adj: loadAdj() };
+export function rememberLook() { try { localStorage.setItem('pdfvista.scanMode', prefs.mode); localStorage.setItem('pdfvista.scanAdj', JSON.stringify(prefs.adj)); } catch { } }
 // a preset: one of the clean-ups, with its own touch
 export function enhance(img, mode, contrast = 0.5, sharpen = 0.5, opts = {}) {
   const adj = opts.adj === undefined ? prefs.adj : opts.adj;
@@ -661,7 +661,7 @@ async function imageOf(asset) {
 // – evening out its shadows like a page scanned here (2.46.6). Its own image, at up to 3000 px; what was put on it
 // stays; Undo puts the PDF page back.
 async function pictureFromPdfPage(e) {
-  const Ocr = await import('./ocr.js?v=2.48.0'), St = await import('./state.js?v=2.48.0');
+  const Ocr = await import('./ocr.js?v=1.0.0'), St = await import('./state.js?v=1.0.0');
   if (await Ocr.pageHasText(e)) return null; // (text on it: a real PDF page – or a searchable scan, whose text would be lost)
   const m = await St.pageMeta(e), page = m.page; if (!page) return null;
   const ol = await page.getOperatorList(), O = pdfjsLib.OPS;
@@ -670,7 +670,7 @@ async function pictureFromPdfPage(e) {
   const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
   await page.render({ canvasContext: g, viewport: vp }).promise;
   const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.92)); freeCanvas(c); if (!blob) return null;
-  const App = await import('./app.js?v=2.48.0'), a = await App.fileToAsset(new File([blob], 'page.jpg', { type: 'image/jpeg' }));
+  const App = await import('./app.js?v=1.0.0'), a = await App.fileToAsset(new File([blob], 'page.jpg', { type: 'image/jpeg' }));
   checkpoint();
   const w = vp0.width, h = vp0.height;
   Object.assign(e, { src: null, idx: 0, blank: { w, h }, scan: true }); // (a scan: its look starts as a scan's – light evened out)
@@ -889,7 +889,7 @@ export function spreadQuad(img, q0) {
 // open nothing is read (it would slow the camera down).
 export function readScans() {
   if (Live.liveState()?.running) return;
-  import('./ocr.js?v=2.48.0').then(O => O.autoRead(() => !Live.liveState()?.running, (e) => nameFromScan(e))).catch(() => { });
+  import('./ocr.js?v=1.0.0').then(O => O.autoRead(() => !Live.liveState()?.running, (e) => nameFromScan(e))).catch(() => { });
 }
 // A new scan is named from its first page: the date and the page's heading (the biggest words near its top), e.g.
 // "2026-12-10 Laboratory Requisition.pdf" – only while it still has the name it was given ("Scan.pdf"); the name can

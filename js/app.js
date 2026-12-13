@@ -1,28 +1,28 @@
 // App shell: tabs, tools, property bar, file handling, shortcuts, keyboard-safe layout.
-import * as Measure from './measure.js?v=2.48.0';
-import * as Flow from './flow.js?v=2.48.0';
-import { $, $$, el, readFile, loadImage, uid, debounce, frame, rectFromAnchor, baseName, isTouch, isIOS, edgeFor } from './lib.js?v=2.48.0';
-import { S, addSource, replaceSourceBytes, newEntry, onChange, emit, checkpoint, undo, redo, canUndo, canRedo, clearHistory, pageMeta, effRot, effView, FAMILIES, fontOptions, srcById, resetCaches, textBoxSize, balloonNext, subLetter } from './state.js?v=2.48.0';
-import { V, initViewer, syncPages, setZoom, scrollToPage, redraw, redrawAll, rerender, rebuildLayers, viewFor, layoutAll } from './viewer.js?v=2.48.0';
-import { attachPage, DRAW_TOOLS, P, saveProps, propKey, H, select, deleteSelected, duplicateSelected, findObj, placeAt, cancelDrag, addObj } from './tools.js?v=2.48.0';
-import { fitText, TYPE_LABEL, reflowPage } from './objects.js?v=2.48.0';
-import { icon } from './icons.js?v=2.48.0';
-import { toast, clearToast, busy, modal, swipeToClose, closeSheet, sheetOpen, swatches, range, promptText, pickerOpen, afterPicker } from './ui.js?v=2.48.0';
-import * as Panels from './panels.js?v=2.48.0';
-import * as Report from './report.js?v=2.48.0';
-import * as Scan from './scan.js?v=2.48.0';
-import * as ViewerMod from './viewer.js?v=2.48.0';
-import * as StateMod from './state.js?v=2.48.0';
-import * as SaveMod from './save.js?v=2.48.0';
-import * as Recent from './recent.js?v=2.48.0';
-import * as Recover from './recover.js?v=2.48.0';
-import * as Basics from './basics.js?v=2.48.0';
-import * as Theme from './theme.js?v=2.48.0';
-import * as UserFonts from './userfonts.js?v=2.48.0';
-import * as Compare from './compare.js?v=2.48.0';
-import * as Ocr from './ocr.js?v=2.48.0';
-import * as DocInfo from './docinfo.js?v=2.48.0';
-import * as Isir from './isir.js?v=2.48.0';
+import * as Measure from './measure.js?v=1.0.0';
+import * as Flow from './flow.js?v=1.0.0';
+import { $, $$, el, readFile, loadImage, uid, debounce, frame, rectFromAnchor, baseName, isTouch, isIOS, edgeFor } from './lib.js?v=1.0.0';
+import { S, addSource, replaceSourceBytes, newEntry, onChange, emit, checkpoint, undo, redo, canUndo, canRedo, clearHistory, pageMeta, effRot, effView, FAMILIES, fontOptions, srcById, resetCaches, textBoxSize, balloonNext, subLetter } from './state.js?v=1.0.0';
+import { V, initViewer, syncPages, setZoom, scrollToPage, redraw, redrawAll, rerender, rebuildLayers, viewFor, layoutAll } from './viewer.js?v=1.0.0';
+import { attachPage, DRAW_TOOLS, P, saveProps, propKey, H, select, deleteSelected, duplicateSelected, findObj, placeAt, cancelDrag, addObj } from './tools.js?v=1.0.0';
+import { fitText, TYPE_LABEL, reflowPage } from './objects.js?v=1.0.0';
+import { icon } from './icons.js?v=1.0.0';
+import { toast, clearToast, busy, modal, swipeToClose, closeSheet, sheetOpen, swatches, range, promptText, pickerOpen, afterPicker } from './ui.js?v=1.0.0';
+import * as Panels from './panels.js?v=1.0.0';
+import * as Report from './report.js?v=1.0.0';
+import * as Scan from './scan.js?v=1.0.0';
+import * as ViewerMod from './viewer.js?v=1.0.0';
+import * as StateMod from './state.js?v=1.0.0';
+import * as SaveMod from './save.js?v=1.0.0';
+import * as Recent from './recent.js?v=1.0.0';
+import * as Recover from './recover.js?v=1.0.0';
+import * as Basics from './basics.js?v=1.0.0';
+import * as Theme from './theme.js?v=1.0.0';
+import * as UserFonts from './userfonts.js?v=1.0.0';
+import * as Compare from './compare.js?v=1.0.0';
+import * as Ocr from './ocr.js?v=1.0.0';
+import * as DocInfo from './docinfo.js?v=1.0.0';
+import * as Isir from './isir.js?v=1.0.0';
 
 // Safety net: an error nothing else caught must never be silent. Say so, keep the work, let the user try again.
 let lastOops = 0;
@@ -45,7 +45,7 @@ const TABS = [
   { id: 'pages', label: 'Pages', icon: 'pages', def: 'hand', tools: [['@organize', 'Organize', 'grid'], ['@rotl', 'Rotate left', 'rotl'], ['@rotr', 'Rotate right', 'rotr'], ['@delpage', 'Delete page', 'trash'], ['@insertpdf', 'Insert PDF', 'insert'], ['@blank', 'Blank page', 'blank'], ['@imgpages', 'Add photos', 'image'], ['@scan', 'Scan page', 'scan'], ['@lookpage', 'Adjust scan', 'tune'], ['@bcard', 'Business card', 'id'], ['@extract', 'Extract', 'extract'], ['@split', 'Split', 'split'], ['@pagesize', 'Page size', 'crop'], ['-'], ['@headfoot', 'Header & footer', 'headfoot'], ['@watermark', 'Watermark', 'watermark'], ['@control', 'Document control', 'stamp']] },
   { id: 'export', label: 'Export', icon: 'export', def: 'hand', tools: [['@saveopts', 'Save PDF', 'save'], ['@print', 'Print', 'print'], ['@protect', 'Protect', 'lock'], ['@unlock', 'Unlock', 'unlock'], ['@compress', 'Compress', 'compress'], ['@images', 'Pages to images', 'pngs'], ['@copytext', 'Copy text', 'copy'], ['@word', 'Save as Word', 'word'], ['@excel', 'Save as Excel', 'excel'], ['@pdfa', 'Save as PDF/A', 'archive'], ['@ocr', 'Searchable (OCR)', 'ocrscan'], ['@extract', 'Extract pages', 'extract'], ['@split', 'Split', 'split']] },
 ];
-export const APP_VERSION = '2.48.0';
+export const APP_VERSION = '1.0.0';
 let curTab = 'view';
 const narrow = () => window.innerWidth < 900;
 const TILES = [
@@ -108,22 +108,31 @@ export const STAMPS = [['APPROVED', '#1a9b5b'], ['NOT APPROVED', '#c62828'], ['R
 function init() {
   $('#btnOpen').innerHTML = icon('open'); $('#btnUndo').innerHTML = icon('undo'); $('#btnRedo').innerHTML = icon('redo');
   $('#btnSave .ico-slot').innerHTML = icon('save'); $('#btnClose').innerHTML = icon('close'); $('#sheetClose').innerHTML = icon('close');
+  $('#btnCmd .cmd-ico').innerHTML = icon('search'); $('#cmdPalIco').innerHTML = icon('search'); $('#cmdClose').innerHTML = icon('close');
+  if (/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)) $('#cmdHint').textContent = '⌘K';
+  $('#btnCmd').onclick = () => openCmdPalette();
+  $('#btnTheme').onclick = () => Theme.toggle();
   initViewer($('#scroller'), $('#pages'));
   const tabs = $('#tabs');
   for (const t of TABS) tabs.append(el('button', { type: 'button', class: 'tab', role: 'tab', 'data-tab': t.id, 'aria-selected': 'false', html: icon(t.icon) + `<span>${t.label}</span>`, onclick: (e) => { e.preventDefault(); setTab(t.id); } }));
   // a tap on tabs/tools must never move the page: don't let them take focus-scroll
   for (const bar of ['#tabs', '#toolstrip', '#propbar']) $(bar).addEventListener('pointerdown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
-  const tiles = $('#tiles');
-  for (const [id, label, sub, ic] of TILES) tiles.append(el('button', { type: 'button', class: 'tile', 'data-tile': id, html: `<span class="ti">${icon(ic)}</span><span class="tl">${label}</span><span class="ts">${sub}</span>`, onclick: () => {
+  const TILE_CATS = [
+    ['all', 'All', null],
+    ['edit', 'Edit & Sign', new Set(['edit', 'sign', 'comment', 'redact', 'view', 'blank'])],
+    ['scan', 'Scan & Photos', new Set(['scan', 'photos', 'report'])],
+    ['pages', 'Organize', new Set(['merge', 'organize', 'split', 'batch'])],
+    ['convert', 'Convert', new Set(['compress', 'images', 'word', 'excel'])],
+    ['qa', 'QA / ISIR', new Set(['isir', 'report', 'batch'])],
+  ];
+  const launchTile = (id) => {
     if (id === 'blank') return newBlank();
     if (id === 'photos') { Panels.openPhotos(); $('#fileImages').click(); return; }
     if (id === 'report') { Report.openReportStart(); return; }
     if (id === 'scan') { Scan.startScan(); return; }
     if (id === 'word') { wordStart(); return; }
     if (id === 'excel') { excelStart(); return; }
-    if (id === 'batch') { import('./batch.js?v=2.48.0').then(m => m.openBatch()).catch(e => toast('Batch could not start: ' + e.message, true)); return; }
-    // Merge (2.48.0): a chooser that takes several files at once – they open as one document, in the order picked, with
-    // the page organizer to put them in order (the general Open took one file, and nothing said what to do next)
+    if (id === 'batch') { import('./batch.js?v=1.0.0').then(m => m.openBatch()).catch(e => toast('Batch could not start: ' + e.message, true)); return; }
     if (id === 'merge') {
       const inp = el('input', { type: 'file', multiple: true, accept: 'application/pdf,.pdf,image/*,.docx,.xlsx,.csv', hidden: true, 'data-merge': 'input' });
       inp.addEventListener('change', async () => { const fs = [...inp.files]; inp.remove(); if (!fs.length) return; if (fs.length === 1) toast('One file chosen – add more with “Insert PDF” in the organizer.'); pendingIntent = 'merge'; await openFiles(fs); });
@@ -132,7 +141,21 @@ function init() {
       return;
     }
     pendingIntent = id; openPicker();
-  } }));
+  };
+  window.__launchTile = launchTile;
+  const tiles = $('#tiles');
+  for (const [id, label, sub, ic] of TILES) tiles.append(el('button', { type: 'button', class: 'tile', 'data-tile': id, html: `<span class="ti">${icon(ic)}</span><span class="tl">${label}</span><span class="ts">${sub}</span>`, onclick: () => launchTile(id) }));
+  const catBox = $('#homeCats');
+  if (catBox) {
+    let curCat = 'all';
+    const applyCat = (cid) => {
+      curCat = cid;
+      const set = TILE_CATS.find(c => c[0] === cid)?.[2] || null;
+      for (const b of catBox.children) b.setAttribute('aria-pressed', String(b.dataset.cat === cid));
+      for (const tile of tiles.children) tile.hidden = !!(set && !set.has(tile.dataset.tile));
+    };
+    for (const [cid, label] of TILE_CATS) catBox.append(el('button', { type: 'button', class: 'cat-pill', 'data-cat': cid, 'aria-pressed': String(cid === curCat), text: label, onclick: () => applyCat(cid) }));
+  }
   $('#bannerDone').onclick = () => { Panels.commitInline?.(); setTool(TABS.find(t => t.id === curTab).def); }; // (Done: the text being typed is finished too)
   $('#docTitle').onclick = () => renameDoc();
   $('#scroller').addEventListener('pointerdown', () => { if (!$('#tray').hidden) closeTray(); }, true);
@@ -141,9 +164,19 @@ function init() {
   $('#btnSave').onclick = () => { Panels.commitInline?.(); Panels.openSave(); };
   $('#btnClose').onclick = () => { Panels.commitInline?.(); Panels.action('close'); }; // (2.46.2: in the corner, not in Export)
   swipeToClose($('#tray'), closeTray, (e) => $('#tray').classList.contains('fits') || !!e.target.closest('.grab')); swipeToClose($('#sheet'), () => closeSheet(), (e) => e.clientY - $('#sheet').getBoundingClientRect().top < 56);
-  $('#toolstrip').addEventListener('scroll', stripEdges, { passive: true }); window.addEventListener('resize', stripEdges);
-  // a mouse wheel turns the row sideways (2.46.2: with the scrollbar hidden, a mouse had no way along it)
-  $('#toolstrip').addEventListener('wheel', (e) => { const s = e.currentTarget; if (s.scrollWidth <= s.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; s.scrollLeft += e.deltaY; e.preventDefault(); }, { passive: false });
+  // scrollable desktop toolstrip + propbar: fade masks, mouse-wheel horizontal scroll, and clickable ‹ / › arrows
+  for (const [id, wrapId] of [['toolstrip', 'stripWrap'], ['propbar', 'propWrap']]) {
+    const bar = $('#' + id), wrap = $('#' + wrapId);
+    bar.addEventListener('scroll', () => barEdges(bar, wrap), { passive: true });
+    bar.addEventListener('wheel', (e) => { if (bar.scrollWidth <= bar.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; bar.scrollLeft += e.deltaY; e.preventDefault(); }, { passive: false });
+  }
+  for (const btn of $$('.bar-nav')) {
+    btn.innerHTML = icon(btn.dataset.dir === '-1' ? 'left' : 'right');
+    btn.addEventListener('pointerdown', (e) => e.preventDefault());
+    btn.onclick = () => { const bar = $('#' + btn.dataset.scrollFor); if (!bar) return; bar.scrollBy({ left: Number(btn.dataset.dir) * Math.max(180, Math.round(bar.clientWidth * 0.65)), behavior: 'smooth' }); };
+  }
+  window.addEventListener('resize', () => { stripEdges(); propEdges(); });
+  initCmdPalette();
   $('#sheetClose').onclick = () => closeSheet();
   $('#fileOpen').onchange = async (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) openFiles(f); };
   $('#fileWord').onchange = async (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) openFiles(f); };
@@ -205,13 +238,13 @@ function init() {
   window.addEventListener('beforeunload', (e) => { if (S.dirty && S.pages.length) { e.preventDefault(); e.returnValue = ''; } });
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     // the service worker asks which release this window runs, so it only ever reloads windows running old code
-    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'pdfstudio-version?' && e.ports[0]) e.ports[0].postMessage({ version: APP_VERSION }); });
+    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.type === 'pdfvista-version?' && e.ports[0]) e.ports[0].postMessage({ version: APP_VERSION }); });
     navigator.serviceWorker.startMessages?.();
     // Ask a worker to fill its offline cache only if it is THIS release (an older worker must not touch the new cache).
     const warmIfSame = (w) => {
       if (!w) return;
       const ch = new MessageChannel(); const t = setTimeout(() => ch.port1.close(), 1500);
-      ch.port1.onmessage = (ev) => { clearTimeout(t); if (ev.data?.version === 'pdfstudio-' + APP_VERSION) w.postMessage({ type: 'warm' }); };
+      ch.port1.onmessage = (ev) => { clearTimeout(t); if (ev.data?.version === 'pdfvista-' + APP_VERSION) w.postMessage({ type: 'warm' }); };
       try { w.postMessage({ type: 'sw-version?' }, [ch.port2]); } catch { }
     };
     navigator.serviceWorker.ready.then(reg => warmIfSame(reg.active)).catch(() => { });
@@ -226,7 +259,7 @@ function init() {
   document.fonts?.addEventListener('loadingdone', () => {
     for (const p of S.pages) { let ch = false; for (const o of p.objs) if (o.type === 'text' || o.type === 'textedit') { fitText(o); ch = true; } if (ch) { reflowPage(p); redraw(p.key); } }
   });
-  window.__pdfstudio = { S, V, ui: { toast }, Flow, setTool, setTab, openFiles, Panels, Scan, Recent, Basics, Theme, UserFonts, Compare, DocInfo, viewer: ViewerMod, state: StateMod, save: SaveMod, version: APP_VERSION };
+  window.__pdfstudio = window.__pdfvista = { S, V, ui: { toast }, Flow, setTool, setTab, openFiles, openCmdPalette, openShortcuts, Panels, Scan, Recent, Basics, Theme, UserFonts, Compare, DocInfo, viewer: ViewerMod, state: StateMod, save: SaveMod, version: APP_VERSION };
   // your fonts (kept on this device): every font menu offers "＋ Add a font…"; when the set changes, text re-measures
   StateMod.setAddFont(UserFonts.open);
   V.hooks.link = (pv, a) => DocInfo.followLink(pv, a);
@@ -274,7 +307,7 @@ async function checkUpdate() {
     const { version } = await r.json();
     if (!version || version === APP_VERSION) return;
     if (!S.pages.length) {
-      const k = 'pdfstudio.reloadedFor';
+      const k = 'pdfvista.reloadedFor';
       if (sessionStorage.getItem(k) !== version) { sessionStorage.setItem(k, version); location.reload(); }
     } else toast(`Version ${version} is available – save your work, then reload the page.`);
   } catch { /* offline: keep running the cached release */ }
@@ -300,10 +333,16 @@ function updateChrome() {
   { const d = !!S.dirty && !!S.pages.length; if (d) Recover.changed(); else if (wasDirty) Recover.clear(); wasDirty = d; }
   $('#btnUndo').disabled = !canUndo(); $('#btnRedo').disabled = !canRedo();
   $('#btnSave').disabled = !S.pages.length;
-  // (2.46.2: on the start screen there is nothing to undo, save or close – the buttons were shown there, doing nothing)
-  { const none = !S.pages.length; $('#btnUndo').hidden = $('#btnRedo').hidden = $('#btnSave').hidden = none; $('#btnClose').hidden = none; }
-  const t = $('#docTitle'); t.textContent = S.fileName || ''; t.title = S.fileName || ''; t.classList.toggle('dirty', !!S.dirty && !!S.pages.length);
-  { const t = (S.fileName ? S.fileName + ' – ' : '') + 'PDF Studio'; if (document.title !== t) document.title = t; } // (only when it changes: Chrome starts a new undo step for typing at every title write – Ctrl+Z went letter by letter, 2.43.2)
+  // on the start screen there is nothing to undo, save, rename or close – hide those buttons cleanly
+  const none = !S.pages.length;
+  $('#btnUndo').hidden = $('#btnRedo').hidden = $('#btnSave').hidden = $('#btnClose').hidden = none;
+  const t = $('#docTitle');
+  t.hidden = none;
+  t.textContent = S.fileName || '';
+  t.title = S.fileName ? `Rename ${S.fileName}` : '';
+  t.setAttribute('aria-label', S.fileName ? `Rename file: ${S.fileName}` : 'Rename file');
+  t.classList.toggle('dirty', !!S.dirty && !none);
+  { const title = (S.fileName ? S.fileName + ' – ' : '') + 'PDF Vista'; if (document.title !== title) document.title = title; } // (only when it changes: Chrome starts a new undo step for typing at every title write – Ctrl+Z went letter by letter, 2.43.2)
   updateIndicator();
 }
 function updateIndicator() {
@@ -362,7 +401,7 @@ function initBack() {
 
 // ---------- tabs and tools ----------
 // a tool's button – on its own tab or in the Recent row of another (then a tap goes to its tab first)
-const RECENT_KEY = 'pdfstudio.recentTools';
+const RECENT_KEY = 'pdfvista.recentTools';
 function recentTools() {
   let ids = []; try { ids = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); } catch { }
   const out = []; for (const id of ids) { for (const tb of TABS) { const f = tb.tools.find(([t]) => t === id); if (f) { out.push({ t: f[0], label: f[1], ic: f[2], tab: tb.id }); break; } } }
@@ -410,8 +449,17 @@ export function setTab(id, silent, fromBack) {
   holdBack();
 }
 function closeTray() { $('#tray').hidden = true; }
-// the desktop tool row runs on past the window's edge on a narrow screen: its edges fade where there is more (2.46.2)
-function stripEdges() { const s = $('#toolstrip'); if (!s) return; const more = s.scrollWidth - s.clientWidth > 2; s.classList.toggle('more-l', more && s.scrollLeft > 2); s.classList.toggle('more-r', more && s.scrollLeft < s.scrollWidth - s.clientWidth - 2); }
+// horizontal overflow helper: toggles fade mask on the bar and clickable ‹ / › buttons on its wrapper
+function barEdges(bar, wrap) {
+  if (!bar) return;
+  const more = !bar.hidden && bar.scrollWidth - bar.clientWidth > 2;
+  const ml = more && bar.scrollLeft > 2;
+  const mr = more && bar.scrollLeft < bar.scrollWidth - bar.clientWidth - 2;
+  bar.classList.toggle('more-l', ml); bar.classList.toggle('more-r', mr);
+  if (wrap) { wrap.classList.toggle('more-l', ml); wrap.classList.toggle('more-r', mr); }
+}
+const stripEdges = () => barEdges($('#toolstrip'), $('#stripWrap'));
+const propEdges = () => barEdges($('#propbar'), $('#propWrap'));
 async function goHome() {
   if (!S.pages.length) return;
   if (S.dirty) { const ok = await modal('Back to the start screen', 'Close this document? Unsaved changes will be lost.', [{ label: 'Keep editing', value: false }, { label: 'Close it', value: true, danger: true }]); if (!ok) return; }
@@ -444,7 +492,7 @@ function initDoubleTap() {
 }
 function markTools() { for (const b of $$('#toolstrip .tool[aria-pressed], #tray .tool[aria-pressed]')) b.setAttribute('aria-pressed', String(b.dataset.t === V.tool)); Report.markReportBar(); }
 export async function setTool(t) { if (t !== 'hand') Recover.prime(); // (the files go into the unsaved-work copy as editing starts, 2.45.3)
-  if (t === 'edittext') { Panels.preloadPhotos?.(); setTimeout(() => { if (V.tool === 'edittext' && S.pages.length) import('./ocr.js?v=2.48.0').then(O => O.autoRead(() => V.tool === 'edittext', () => updateChrome())).catch(() => { }); }, 300); } // (photo pages: their colours read from the photo; picture pages: their words read by themselves, 2.44.1)
+  if (t === 'edittext') { Panels.preloadPhotos?.(); setTimeout(() => { if (V.tool === 'edittext' && S.pages.length) import('./ocr.js?v=1.0.0').then(O => O.autoRead(() => V.tool === 'edittext', () => updateChrome())).catch(() => { }); }, 300); } // (photo pages: their colours read from the photo; picture pages: their words read by themselves, 2.44.1)
   const prev = V.tool;
   if (prev === t && !['image'].includes(t)) { markTools(); renderProps(); return; }
   cancelDrag();
@@ -533,8 +581,8 @@ function mutateSel(fn, k, quiet = false) {
 }
 function setProp(tool, key, v, persist = true) { const pk = propKey(tool); P[pk] = { ...P[pk], [key]: v }; if (persist) saveProps(); }
 // The tool options bar can be folded away (a small "Options" chip brings it back) so it doesn't take page room.
-const propsMin = () => { try { return localStorage.getItem('pdfstudio.propsMin') === '1'; } catch { return false; } };
-function setPropsMin(v) { try { localStorage.setItem('pdfstudio.propsMin', v ? '1' : '0'); } catch { } document.body.classList.toggle('props-min', v); }
+const propsMin = () => { try { return localStorage.getItem('pdfvista.propsMin') === '1'; } catch { return false; } };
+function setPropsMin(v) { try { localStorage.setItem('pdfvista.propsMin', v ? '1' : '0'); } catch { } document.body.classList.toggle('props-min', v); }
 export function renderProps() {
   if (pickerOpen()) { afterPicker(renderProps); return; }
   renderPropsInner();
@@ -542,6 +590,7 @@ export function renderProps() {
   document.body.classList.toggle('has-props', has);
   document.body.classList.toggle('props-min', propsMin());
   if (has) pb.prepend(el('button', { type: 'button', class: 'ib sm prop-fold', 'data-act': 'props-fold', 'aria-label': 'Hide the tool options', title: 'Hide the tool options', html: icon('down'), onclick: () => setPropsMin(true) }));
+  requestAnimationFrame(propEdges);
 }
 // taps of Wider / Narrower on one column in a row: one Undo step (2.43.2: before, each 6 pt tap was its own step)
 let colRun = null;
@@ -601,7 +650,7 @@ function renderPropsInner() {
       // (from the signature as it is now – the bar may have been drawn before the last change; no colour chosen yet means
       // the colour it was drawn in, not black: a blue signature made bolder went black, 2.48.0)
       const restyle = (patch, k) => { const lv = findObj(V.selPage, o.id) || o; const cur = o._inkWant = { color: o._inkWant?.color ?? lv.inkColor ?? null, weight: o._inkWant?.weight ?? lv.inkWeight ?? 0, ...patch }; const seq = o._inkSeq = (o._inkSeq || 0) + 1;
-        import('./inkstyle.js?v=2.48.0').then(m => m.restyle(o, cur)).then(({ id, base, drawn }) => { if (seq !== o._inkSeq) return; delete o._inkWant; const same = (a, b) => { if (!a || !b) return false; const p = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return A.every((v, i) => Math.abs(v - B[i]) < 40); }; mutateSel(x => { x.asset = id; x.inkBase = base; if (cur.color) x.inkColor = cur.color; else delete x.inkColor; x.inkWeight = cur.weight; if ((!cur.color || same(cur.color, drawn)) && !x.inkWeight) { /* (as drawn again: the original itself) */ x.asset = base; delete x.inkBase; delete x.inkColor; delete x.inkWeight; } }, k); })
+        import('./inkstyle.js?v=1.0.0').then(m => m.restyle(o, cur)).then(({ id, base, drawn }) => { if (seq !== o._inkSeq) return; delete o._inkWant; const same = (a, b) => { if (!a || !b) return false; const p = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return A.every((v, i) => Math.abs(v - B[i]) < 40); }; mutateSel(x => { x.asset = id; x.inkBase = base; if (cur.color) x.inkColor = cur.color; else delete x.inkColor; x.inkWeight = cur.weight; if ((!cur.color || same(cur.color, drawn)) && !x.inkWeight) { /* (as drawn again: the original itself) */ x.asset = base; delete x.inkBase; delete x.inkColor; delete x.inkWeight; } }, k); })
           .catch(e => toast('The signature could not be restyled: ' + (e.message || e), true)); };
       add(el('label', { text: 'Ink' }), colorCtl(INK, o.inkColor || '#111111', (c) => restyle({ color: c }, 'inkc')));
       add(range('Thickness', -1, 3, 1, o.inkWeight || 0, (v) => restyle({ weight: v }, 'inkw'), v => v > 0 ? 'Bolder +' + v : v < 0 ? 'Thinner' : 'As drawn'));
@@ -638,7 +687,7 @@ function renderPropsInner() {
     if (o.type === 'link') add(info(linkLabel(o) || 'Goes nowhere yet', true), btn('edit', 'Change link', () => askLink(o, false)));
     if (o.type === 'field') { add(btn('edit', 'Field properties', () => Panels.openField(o))); add(info('Fillable after saving')); }
     if (o.type !== 'markup') {
-      const nudge = (dx, dy, label, ch) => el('button', { type: 'button', class: 'tg nud', text: ch, 'aria-label': label, onclick: () => import('./objects.js?v=2.48.0').then(({ translateObj }) => mutateSel(x => translateObj(x, dx, dy), 'nudge')) });
+      const nudge = (dx, dy, label, ch) => el('button', { type: 'button', class: 'tg nud', text: ch, 'aria-label': label, onclick: () => import('./objects.js?v=1.0.0').then(({ translateObj }) => mutateSel(x => translateObj(x, dx, dy), 'nudge')) });
       add(el('div', { class: 'grp nudges', title: 'Nudge 1 pt' }, nudge(-1, 0, 'Nudge left', '←'), nudge(0, 1, 'Nudge up', '↑'), nudge(0, -1, 'Nudge down', '↓'), nudge(1, 0, 'Nudge right', '→')));
     }
     add(btn('duplicate', 'Duplicate', () => duplicateSelected()), btn('trash', 'Delete', () => deleteSelected(), 'danger'));
@@ -674,7 +723,7 @@ function renderPropsInner() {
       el('button', { type: 'button', class: 'tg', style: 'padding:0 10px', 'data-bmode': 'sub', 'aria-pressed': String(balloonNext.mode === 'sub'), 'aria-disabled': String(!par), title: par ? `Sub-balloons of ${par.n}: ${nextSub}, …` : 'Place a balloon first', text: `Sub: ${nextSub || '–'}`, onclick: () => { if (!par) { toast('Place a numbered balloon first; its sub-balloons are 1a, 1b …'); return; } mode('sub'); } }),
       el('button', { type: 'button', class: 'tg', style: 'padding:0 10px', 'data-bmode': 'custom', 'aria-pressed': String(balloonNext.mode === 'custom'), text: 'Custom', onclick: () => mode('custom') })));
     add(el('div', { class: 'grp line-up', role: 'group', 'aria-label': 'Spec sheet' }, el('span', { class: 'info', text: 'Spec sheet' }),
-      ...[[true, 'Ask', 'Each new balloon opens its spec sheet'], [false, 'Later', 'Keep tapping: balloons are placed without the sheet (the dimension is still read from the drawing); tap a balloon, or use the ISIR table, for its spec']].map(([v, l, tt]) => el('button', { type: 'button', class: 'tg', style: 'padding:0 10px', 'data-bask': String(v), 'aria-pressed': String(balloonNext.ask !== false ? v : !v), title: tt, text: l, onclick: () => { balloonNext.ask = v; try { localStorage.setItem('pdfstudio.balloonAsk', v ? 'ask' : 'later'); } catch { } toast(v ? 'Each new balloon opens its spec sheet.' : 'Quick ballooning: tap, tap, tap – fill the specs later (tap a balloon, or the ISIR table).'); renderProps(); } }))));
+      ...[[true, 'Ask', 'Each new balloon opens its spec sheet'], [false, 'Later', 'Keep tapping: balloons are placed without the sheet (the dimension is still read from the drawing); tap a balloon, or use the ISIR table, for its spec']].map(([v, l, tt]) => el('button', { type: 'button', class: 'tg', style: 'padding:0 10px', 'data-bask': String(v), 'aria-pressed': String(balloonNext.ask !== false ? v : !v), title: tt, text: l, onclick: () => { balloonNext.ask = v; try { localStorage.setItem('pdfvista.balloonAsk', v ? 'ask' : 'later'); } catch { } toast(v ? 'Each new balloon opens its spec sheet.' : 'Quick ballooning: tap, tap, tap – fill the specs later (tap a balloon, or the ISIR table).'); renderProps(); } }))));
     // new balloons' fill: how see-through (2.46.7: it was only in the spec sheet, which "Later" never opens); a ring has none
     { const lk = StateMod.balloonLook(); if (lk.color) add(range('Fill', 0.1, 1, 0.05, lk.alpha ?? 1, (v) => StateMod.setBalloonLook({ ...StateMod.balloonLook(), alpha: v }), v => Math.round(v * 100) + '%')); }
     add(el('div', { class: 'grp line-up', role: 'group', 'aria-label': 'New balloons turned' }, el('span', { class: 'info', text: 'Turn' }),
@@ -773,7 +822,7 @@ function textControls(add, o, set) {
 // window that never showed (some remote or managed browsers) left Open waiting with no word. Now: failed → the plain
 // chooser offered on a button (a tap of its own), and the plain chooser from then on; not shown within 2.5 s (the
 // page kept the focus) → the same offer, closed again if the window does come.
-const PLAIN_KEY = 'pdfstudio.plainOpen';
+const PLAIN_KEY = 'pdfvista.plainOpen';
 let fsPickerOff = (() => { try { return localStorage.getItem(PLAIN_KEY) === '1'; } catch { return false; } })();
 const OPEN_TYPES = [{ description: 'PDF, Word, Excel or CSV', accept: { 'application/pdf': ['.pdf'], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx', '.xlsm'], 'text/csv': ['.csv'] } }];
 function offerPlainOpen(why) {
@@ -818,7 +867,7 @@ function watchChoosers() {
   }, true);
 }
 async function askPassword(name, wrong) {
-  return promptText(wrong ? 'Incorrect password' : 'Password required', `“${name}” is protected. Enter its password to open it (it is used only on this device). Without the password the file stays shut — PDF Studio does not crack passwords.`, '', 'password');
+  return promptText(wrong ? 'Incorrect password' : 'Password required', `“${name}” is protected. Enter its password to open it (it is used only on this device). Without the password the file stays shut — PDF Vista does not crack passwords.`, '', 'password');
 }
 function startDoc(name) {
   if (S.pages.length) { clearToast(); Panels.resetSearch?.(); }
@@ -855,10 +904,10 @@ async function excelToPdfFiles(files) {
     if (/\.xls$/i.test(f.name)) { toast(`“${f.name}” is an old Excel file (.xls). Save it as .xlsx in Excel first.`, true); continue; }
     busy(`Making a PDF from “${f.name}”…`);
     try {
-      const X = await import('./xlpdf.js?v=2.48.0');
+      const X = await import('./xlpdf.js?v=1.0.0');
       const base = f.name.replace(/\.(xlsx|xlsm|csv)$/i, '');
       let r;
-      if (/\.csv$/i.test(f.name) || /text\/csv/.test(f.type)) { const { readCsv } = await import('./xlsx.js?v=2.48.0'); r = await X.xlsxToPdf(null, { name: base, csv: readCsv(new TextDecoder().decode(await readFile(f)), { raw: true }), onProgress: (m) => busy(m) }); }
+      if (/\.csv$/i.test(f.name) || /text\/csv/.test(f.type)) { const { readCsv } = await import('./xlsx.js?v=1.0.0'); r = await X.xlsxToPdf(null, { name: base, csv: readCsv(new TextDecoder().decode(await readFile(f)), { raw: true }), onProgress: (m) => busy(m) }); }
       else r = await X.xlsxToPdf(await readFile(f), { name: base, onProgress: (m) => busy(m) });
       out.push(new File([r.bytes], base + '.pdf', { type: 'application/pdf' }));
       const sh = r.sheets.filter(x => x.pages);
@@ -878,7 +927,7 @@ async function wordToPdfFiles(files) {
     if (!/\.docx$/i.test(f.name) && f.type !== 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') { out.push(f); continue; }
     busy(`Making a PDF from “${f.name}”…`);
     try {
-      const W = await import('./word.js?v=2.48.0');
+      const W = await import('./word.js?v=1.0.0');
       const r = await W.docxToPdf(await readFile(f), { onProgress: (m) => busy(m) });
       out.push(new File([r.bytes], f.name.replace(/\.docx$/i, '') + '.pdf', { type: 'application/pdf' }));
       setTimeout(() => toast(`“${f.name}” → ${r.pages} page${r.pages > 1 ? 's' : ''} of PDF.${r.warnings.length ? ' ' + r.warnings.join(' ') : ''} Check it, then Save.`, !!r.warnings.length), 400);
@@ -907,7 +956,7 @@ export async function openFiles(files, handle) {
 // A damaged PDF: rebuild it (repair.js) and open the rebuilt copy, saying what happened
 async function openRepaired(bytes, name, why) {
   busy(`“${name}” is damaged – repairing it…`);
-  const { repairPdf } = await import('./repair.js?v=2.48.0');
+  const { repairPdf } = await import('./repair.js?v=1.0.0');
   let r;
   try { r = await repairPdf(bytes, { onProgress: (m) => busy(m) }); }
   catch (e) { throw new Error(/not a PDF/.test(e.message) ? 'it is not a PDF file (nothing in it is PDF data)' : `it is damaged and could not be repaired (${e.message || e})`); }
@@ -920,7 +969,7 @@ async function openRepaired(bytes, name, why) {
 // opens and shows, but its structure is too broken to write back: rebuild it underneath, same pages
 async function repairForSaving(src, name) {
   try {
-    const { repairPdf } = await import('./repair.js?v=2.48.0');
+    const { repairPdf } = await import('./repair.js?v=1.0.0');
     const r = await repairPdf(src.bytes);
     if (r.how !== 'qpdf' || r.pages !== src.count) throw new Error('not the same pages');
     await replaceSourceBytes(src, r.bytes); src.encrypted = false; src.repaired = r;
@@ -946,12 +995,12 @@ export async function insertFiles(files, at, fresh) {
         const mine = []; for (let i = 0; i < src.count; i++) mine.push(newEntry(src.id, i));
         entries.push(...mine);
         // saved here before with ISIR balloons? they come back as live balloons
-        try { const IsirData = await import('./isirdata.js?v=2.48.0'); const data = await IsirData.readData(bytes); const nb = data ? IsirData.restore(src, mine, data) : 0; if (nb) setTimeout(() => toast(`${nb} ISIR balloon${nb > 1 ? 's' : ''} from the last save ${nb > 1 ? 'are' : 'is'} back, with ${nb > 1 ? 'their' : 'its'} specs and measured values (Comment → Balloon / ISIR).`), 700); } catch (err) { console.warn(err); }
+        try { const IsirData = await import('./isirdata.js?v=1.0.0'); const data = await IsirData.readData(bytes); const nb = data ? IsirData.restore(src, mine, data) : 0; if (nb) setTimeout(() => toast(`${nb} ISIR balloon${nb > 1 ? 's' : ''} from the last save ${nb > 1 ? 'are' : 'is'} back, with ${nb > 1 ? 'their' : 'its'} specs and measured values (Comment → Balloon / ISIR).`), 700); } catch (err) { console.warn(err); }
         // saved here with its scans' pictures as taken? those pages come back as scanned pages (their look can change)
-        try { const Scan = await import('./scan.js?v=2.48.0'); const ns = await Scan.restoreLooks(bytes, mine); if (ns) setTimeout(() => toast(`${ns === mine.length ? (ns === 1 ? 'The scanned page' : `All ${ns} scanned pages`) : `${ns} scanned page${ns > 1 ? 's' : ''}`} can still be adjusted – Pages → Adjust scan.`), 700); } catch (err) { console.warn(err); }
+        try { const Scan = await import('./scan.js?v=1.0.0'); const ns = await Scan.restoreLooks(bytes, mine); if (ns) setTimeout(() => toast(`${ns === mine.length ? (ns === 1 ? 'The scanned page' : `All ${ns} scanned pages`) : `${ns} scanned page${ns > 1 ? 's' : ''}`} can still be adjusted – Pages → Adjust scan.`), 700); } catch (err) { console.warn(err); }
         if (fresh) Recent.remember(bytes, f.name, src.count, src.pdf); // the start screen's Recent list (this device only)
         // digitally signed? check its signatures (in the background) and say so
-        import('./sign.js?v=2.48.0').then(m => m.checkSource(src)).then(list => {
+        import('./sign.js?v=1.0.0').then(m => m.checkSource(src)).then(list => {
           if (!list?.length) return;
           const good = list.filter(r => r.intact && r.valid).length;
           setTimeout(() => toast(good === list.length ? `“${f.name}” is digitally signed (${list.length === 1 ? 'by ' + (list[0].name || 'someone') : list.length + ' signatures'}) – unchanged since signing. Fill & Sign → Check signatures for details.` : `“${f.name}”: ${list.length - good} of ${list.length} signature${list.length > 1 ? 's are' : ' is'} BROKEN – the file was changed after signing. Fill & Sign → Check signatures.`, good !== list.length), 900);
@@ -1056,7 +1105,124 @@ function initDrop() {
   window.addEventListener('drop', (e) => { e.preventDefault(); depth = 0; document.body.classList.remove('dragover'); const f = [...(e.dataTransfer?.files || [])]; if (f.length) openFiles(f); });
 }
 
-// ---------- keyboard shortcuts ----------
+// ---------- command palette & keyboard shortcuts ----------
+let cmdItems = [], cmdIdx = 0;
+function buildCmdItems() {
+  const out = [];
+  if (S.pages.length) {
+    for (const tab of TABS) {
+      for (const [t, label, ic] of tab.tools) {
+        if (t === '-') continue;
+        const isAct = t.startsWith('@');
+        out.push({
+          id: tab.id + ':' + t,
+          label,
+          sub: tab.label + (isAct ? ' action' : ' tool'),
+          tag: tab.label,
+          ic,
+          kw: `${label} ${tab.label} ${t.replace('@', '')}`.toLowerCase(),
+          run: () => {
+            noteTool(t);
+            if (tab.id !== curTab) setTab(tab.id, true);
+            isAct ? Panels.action(t.slice(1)) : setTool(t);
+          },
+        });
+      }
+    }
+    out.push(
+      { id: 'act:save', label: 'Save PDF', sub: 'Download or save back to file', tag: 'Ctrl+S', ic: 'save', kw: 'save download export pdf', run: () => { Panels.commitInline?.(); Panels.openSave(); } },
+      { id: 'act:rename', label: 'Rename file', sub: S.fileName || 'Document', tag: 'File', ic: 'edit', kw: 'rename filename title', run: () => renameDoc() },
+      { id: 'act:undo', label: 'Undo', sub: 'Revert last change', tag: 'Ctrl+Z', ic: 'undo', kw: 'undo revert back', run: () => doUndo() },
+      { id: 'act:redo', label: 'Redo', sub: 'Reapply undone change', tag: 'Ctrl+Shift+Z', ic: 'redo', kw: 'redo forward', run: () => doRedo() },
+      { id: 'act:home', label: 'Back to start screen', sub: 'Close current document', tag: 'File', ic: 'close', kw: 'close home start exit', run: () => goHome() },
+    );
+  } else {
+    for (const [id, label, sub, ic] of TILES) {
+      out.push({ id: 'tile:' + id, label, sub, tag: 'Start', ic, kw: `${label} ${sub} ${id}`.toLowerCase(), run: () => window.__launchTile?.(id) });
+    }
+  }
+  out.push(
+    { id: 'act:open', label: 'Open file…', sub: 'PDF, Word (.docx), Excel (.xlsx), CSV or images', tag: 'Ctrl+O', ic: 'open', kw: 'open file load pdf word excel image', run: () => openPicker() },
+    { id: 'act:theme', label: Theme.current() === 'light' ? 'Switch to Dark mode' : 'Switch to Light mode', sub: 'Change app appearance immediately', tag: 'Theme', ic: Theme.current() === 'light' ? 'moon' : 'sun', kw: 'theme dark light mode appearance', run: () => Theme.toggle() },
+    { id: 'act:shortcuts', label: 'Keyboard shortcuts', sub: 'View all keyboard shortcuts', tag: '?', ic: 'kbd', kw: 'keyboard shortcuts help keys hotkeys', run: () => openShortcuts() },
+  );
+  return out;
+}
+function renderCmdList() {
+  const q = ($('#cmdInput')?.value || '').trim().toLowerCase();
+  const terms = q ? q.split(/\s+/).filter(Boolean) : [];
+  const all = buildCmdItems();
+  cmdItems = terms.length ? all.filter(it => terms.every(t => it.kw.includes(t))) : all;
+  if (cmdIdx >= cmdItems.length) cmdIdx = 0;
+  const list = $('#cmdList');
+  if (!cmdItems.length) { list.replaceChildren(el('div', { class: 'cmd-empty', text: `No tools matching “${q}”.` })); return; }
+  list.replaceChildren(...cmdItems.map((it, idx) => {
+    const b = el('button', {
+      type: 'button',
+      class: 'cmd-item' + (idx === cmdIdx ? ' on' : ''),
+      role: 'option',
+      'aria-selected': String(idx === cmdIdx),
+      html: `${icon(it.ic)}<span class="cmd-t">${it.label}<span class="cmd-sub">${it.sub}</span></span><span class="cmd-tag">${it.tag}</span>`,
+      onclick: () => { closeCmdPalette(); it.run(); },
+    });
+    b.addEventListener('pointerenter', () => { cmdIdx = idx; markCmdActive(); });
+    return b;
+  }));
+}
+function markCmdActive() {
+  const list = $('#cmdList'); if (!list) return;
+  [...list.children].forEach((n, i) => {
+    const on = i === cmdIdx;
+    n.classList.toggle('on', on);
+    n.setAttribute('aria-selected', String(on));
+    if (on) n.scrollIntoView({ block: 'nearest' });
+  });
+}
+export function openCmdPalette() {
+  const pal = $('#cmdPal'); if (!pal) return;
+  Panels.commitInline?.();
+  pal.hidden = false;
+  const inp = $('#cmdInput'); inp.value = ''; cmdIdx = 0;
+  renderCmdList();
+  requestAnimationFrame(() => inp.focus({ preventScroll: true }));
+}
+export function closeCmdPalette() {
+  const pal = $('#cmdPal'); if (!pal || pal.hidden) return;
+  pal.hidden = true;
+}
+function initCmdPalette() {
+  const pal = $('#cmdPal'), inp = $('#cmdInput'); if (!pal || !inp) return;
+  $('#cmdClose').onclick = () => closeCmdPalette();
+  pal.addEventListener('click', (e) => { if (e.target === pal) closeCmdPalette(); });
+  inp.addEventListener('input', () => { cmdIdx = 0; renderCmdList(); });
+  inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); closeCmdPalette(); return; }
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (cmdItems.length) { cmdIdx = (cmdIdx + 1) % cmdItems.length; markCmdActive(); } return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); if (cmdItems.length) { cmdIdx = (cmdIdx - 1 + cmdItems.length) % cmdItems.length; markCmdActive(); } return; }
+    if (e.key === 'Enter') { e.preventDefault(); const pick = cmdItems[cmdIdx]; if (pick) { closeCmdPalette(); pick.run(); } }
+  });
+}
+export function openShortcuts() {
+  const isMac = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent), m = isMac ? '⌘' : 'Ctrl';
+  const rows = [
+    ['Quick command & tool search', `${m} + K`],
+    ['Open PDF / Word / Excel / image', `${m} + O`],
+    ['Save PDF', `${m} + S`],
+    ['Search text in PDF', `${m} + F`],
+    ['Undo / Redo', `${m} + Z / ${m} + Shift + Z`],
+    ['Duplicate selected item', `${m} + D`],
+    ['Delete selected item', 'Delete / Backspace'],
+    ['Nudge selected item (1 pt / 10 pt)', 'Arrows / Shift + Arrows'],
+    ['Zoom in / out / Fit width', `${m} + + / - / 0`],
+    ['Previous / Next page', 'PageUp / PageDown'],
+    ['Close panel or cancel tool', 'Esc'],
+    ['Show keyboard shortcuts', '?'],
+  ];
+  const grid = el('div', { class: 'kbd-grid' });
+  for (const [desc, keys] of rows) grid.append(el('span', { class: 'kbd-desc', text: desc }), el('kbd', { text: keys }));
+  modal('Keyboard shortcuts', grid, [{ label: 'Close', primary: true, value: null }], { role: 'dialog' });
+}
+
 function doUndo() { if (undo()) { select(null, null); toast('Undone'); } }
 function doRedo() { if (redo()) { select(null, null); toast('Redone'); } }
 function initKeys() {
@@ -1065,7 +1231,10 @@ function initKeys() {
     // Ctrl+Z, Delete or the arrow keys
     const ae = document.activeElement, typing = (ae?.tagName === 'INPUT' && !/^(color|range|checkbox|radio|button|submit|reset|file|image)$/.test(ae.type)) || /^(TEXTAREA|SELECT)$/.test(ae?.tagName) || ae?.isContentEditable;
     const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#cmdPal')?.hidden ? openCmdPalette() : closeCmdPalette(); return; }
+    if (!$('#cmdPal')?.hidden) return;
     if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); openPicker(); return; }
+    if (!typing && e.key === '?' && !mod && !e.altKey) { e.preventDefault(); openShortcuts(); return; }
     if (!S.pages.length) return;
     if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); Panels.commitInline?.(); Panels.quickSave(); return; }
     if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); Panels.action('search'); return; }
@@ -1081,7 +1250,7 @@ function initKeys() {
     if (V.selected && e.key.startsWith('Arrow')) {
       e.preventDefault();
       const d = e.shiftKey ? 10 : 1, m = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, d], ArrowDown: [0, -d] }[e.key];
-      import('./objects.js?v=2.48.0').then(({ translateObj }) => mutateSel(o => translateObj(o, m[0], m[1]), 'arrow'));
+      import('./objects.js?v=1.0.0').then(({ translateObj }) => mutateSel(o => translateObj(o, m[0], m[1]), 'arrow'));
       return;
     }
     if (e.key === 'PageDown') { scrollToPage(Math.min(S.pages.length - 1, V.current + 1)); }

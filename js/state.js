@@ -1,5 +1,5 @@
 // Document model, history (undo/redo) and per-page metadata (sizes, text runs, existing annotations).
-import { pdfjsLib, PDFJS_OPTS, uid, PL } from './lib.js?v=2.48.0';
+import { pdfjsLib, PDFJS_OPTS, uid, PL } from './lib.js?v=1.0.0';
 
 export const FAMILIES = {
   sans: { label: 'Arimo (Arial / Helvetica widths)', group: 'sans', css: 'Arimo', std: ['Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'], ttf: ['LiberationSans-Regular', 'LiberationSans-Bold', 'LiberationSans-Italic', 'LiberationSans-BoldItalic'] },
@@ -498,13 +498,13 @@ export async function fontInfo(entry, fontName) {
 export function resetCaches() { metaCache.clear(); textCache.clear(); annCache.clear(); }
 // ISIR balloons' look (fill / outline / number colour), remembered on this device for the next balloons
 export const BALLOON_DEF = { color: '#d62828', edge: '#ffffff', ink: '#ffffff' };
-export function balloonLook() { try { const v = JSON.parse(localStorage.getItem('pdfstudio.balloonLook') || 'null'); if (v && 'color' in v && v.edge && v.ink) return { color: v.color, edge: v.edge, ink: v.ink, ...(v.alpha != null && v.alpha < 1 ? { alpha: v.alpha } : {}) }; } catch { } return { ...BALLOON_DEF }; }
-export function setBalloonLook(l) { try { localStorage.setItem('pdfstudio.balloonLook', JSON.stringify({ color: l.color ?? null, edge: l.edge, ink: l.ink, ...(l.alpha != null && l.alpha < 1 ? { alpha: l.alpha } : {}) })); } catch { } }
+export function balloonLook() { try { const v = JSON.parse(localStorage.getItem('pdfvista.balloonLook') || 'null'); if (v && 'color' in v && v.edge && v.ink) return { color: v.color, edge: v.edge, ink: v.ink, ...(v.alpha != null && v.alpha < 1 ? { alpha: v.alpha } : {}) }; } catch { } return { ...BALLOON_DEF }; }
+export function setBalloonLook(l) { try { localStorage.setItem('pdfvista.balloonLook', JSON.stringify({ color: l.color ?? null, edge: l.edge, ink: l.ink, ...(l.alpha != null && l.alpha < 1 ? { alpha: l.alpha } : {}) })); } catch { } }
 
 // a balloon's label: typed by you (A1, 12b …), or its number with a sub-letter (3, 3a, 3b …)
 export const bLabel = (o) => (o.label ? String(o.label) : String(o.n) + (o.sub || ''));
 // what the Balloon tool puts down next: a new number, a sub-balloon (3a, 3b …) of the last one, or your own label
-export const balloonNext = { mode: 'next', parent: null, custom: '', turn: 0, ask: (() => { try { return localStorage.getItem('pdfstudio.balloonAsk') !== 'later'; } catch { return true; } })() }; // turn: new balloons turned this many degrees clockwise from upright on screen (a drawing printed sideways)
+export const balloonNext = { mode: 'next', parent: null, custom: '', turn: 0, ask: (() => { try { return localStorage.getItem('pdfvista.balloonAsk') !== 'later'; } catch { return true; } })() }; // turn: new balloons turned this many degrees clockwise from upright on screen (a drawing printed sideways)
 // "1a" → "1b", "A9" → "A10", "Z" → "AA", anything else → itself + "-2"
 export function nextLabel(s) {
   s = String(s || ''); let m;

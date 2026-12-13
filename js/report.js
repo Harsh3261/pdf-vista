@@ -1,16 +1,16 @@
 // Photo Report: its own section. Flow: title → add photo → mark it → description under it → add page → make PDF.
-import { $, el, uid, rectFromAnchor, baseName, isTouch } from './lib.js?v=2.48.0';
-import * as Live from './livescan.js?v=2.48.0';
+import { $, el, uid, rectFromAnchor, baseName, isTouch } from './lib.js?v=1.0.0';
+import * as Live from './livescan.js?v=1.0.0';
 // Camera: the live camera, with a check after each photo (Retake / Keep & take another / Done)
 const camera = () => { if (Live.liveSupported()) Live.openLive({ photo: true }); else $('#fileReport').click(); };
-import { S, emit, checkpoint, textBoxSize } from './state.js?v=2.48.0';
-import { V, viewFor, scrollToPage } from './viewer.js?v=2.48.0';
-import { reflowPage } from './objects.js?v=2.48.0';
-import { P, saveProps } from './tools.js?v=2.48.0';
-import { icon } from './icons.js?v=2.48.0';
-import { openSheet, closeSheet, toast, busy } from './ui.js?v=2.48.0';
-import { fileToAsset, startDoc, showEmpty, setTool, updateChrome } from './app.js?v=2.48.0';
-import { openSave, commitInline, descFollow } from './panels.js?v=2.48.0';
+import { S, emit, checkpoint, textBoxSize } from './state.js?v=1.0.0';
+import { V, viewFor, scrollToPage } from './viewer.js?v=1.0.0';
+import { reflowPage } from './objects.js?v=1.0.0';
+import { P, saveProps } from './tools.js?v=1.0.0';
+import { icon } from './icons.js?v=1.0.0';
+import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.0.0';
+import { fileToAsset, startDoc, showEmpty, setTool, updateChrome } from './app.js?v=1.0.0';
+import { openSave, commitInline, descFollow } from './panels.js?v=1.0.0';
 
 const PAGE = [612, 792]; // Letter
 const M = 36;
@@ -36,7 +36,7 @@ function titlePage(title, summary) {
   // optional report summary under the title; blank prints nothing and takes no space in the PDF
   const sum = { ...textObj(M, 0, { size: 12, align: 'center', wrapW: w, keepEmpty: true, placeholder: 'Tap to add a summary (optional)', description: true, summary: true, text: summary || '' }), below: t.id, gap: 8 };
   const rule = { id: uid(), type: 'panel', rect: [M, 0, pw - M, 0.75], fill: '#9aa0ad', below: sum.id, gap: 10 };
-  const author = (() => { try { return JSON.parse(localStorage.getItem('pdfstudio.saveopts') || '{}').author || ''; } catch { return ''; } })();
+  const author = (() => { try { return JSON.parse(localStorage.getItem('pdfvista.saveopts') || '{}').author || ''; } catch { return ''; } })();
   const date = { ...textObj(M, 0, { size: 7.5, italic: true, align: 'center', wrapW: w, color: '#333333', text: `Created ${stampNow()}` + (author ? ` by ${author}` : '') }), below: rule.id, gap: 5 };
   const e = { key: uid('p'), src: null, idx: 0, rot: 0, crop: null, blank: { w: pw, h: ph }, report: 'title', objs: [t, sum, rule, date] };
   reflowPage(e);

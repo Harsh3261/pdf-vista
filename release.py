@@ -54,7 +54,7 @@ for f in files[1:]:
     p = f.split("?")[0]
     if os.path.exists(p): hashes[p] = hashlib.sha256(open(p, "rb").read()).hexdigest()[:20]
 sw = open("sw.template.js", encoding="utf-8").read()
-sw = sw.replace("__VERSION__", "pdfstudio-" + V).replace("__PRECACHE__", ",\n  ".join(json.dumps(f) for f in files)).replace("__HASH__", json.dumps(hashes, separators=(",", ":")))
+sw = sw.replace("__VERSION__", "pdfvista-" + V).replace("__PRECACHE__", ",\n  ".join(json.dumps(f) for f in files)).replace("__HASH__", json.dumps(hashes, separators=(",", ":")))
 open("sw.js", "w", encoding="utf-8").write(sw)
 missing = [f for f in files if f != "./" and not os.path.exists(f.split("?")[0])]
 print(f"release {V}: {len(files)} precached files" + (f"; MISSING {missing}" if missing else ""))

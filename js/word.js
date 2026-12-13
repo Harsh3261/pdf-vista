@@ -2,9 +2,9 @@
 // footers) and laid out into real PDF pages with real, searchable text in the bundled fonts that match Word's
 // (Calibri → Carlito, Cambria → Caladea, Arial → Arimo …). The other way, a PDF's lines are gathered into paragraphs
 // (size, bold / italic, alignment, the font's name) and written as a .docx; pages that are pictures go in as pictures.
-import { PL, fontkit, makeZip } from './lib.js?v=2.48.0';
-import { identifyFont } from './fontid.js?v=2.48.0';
-import { textRunsFor } from './save.js?v=2.48.0';
+import { PL, fontkit, makeZip } from './lib.js?v=1.0.0';
+import { identifyFont } from './fontid.js?v=1.0.0';
+import { textRunsFor } from './save.js?v=1.0.0';
 
 // ---------- zip ----------
 export async function readZip(bytes) {
@@ -418,7 +418,7 @@ export async function docxToPdf(bytes, { onProgress } = {}) {
     if (header) { let hy = M.header; for (const b of header.boxes) { hy += b.gapBefore || 0; await drawOps(L, page, b.ops, M.left, PH - hy, info); hy += b.h + (b.gapAfter || 0); } }
     if (footer) { let fy = PH - M.footer - footer.h; for (const b of footer.boxes) { fy += b.gapBefore || 0; await drawOps(L, page, b.ops, M.left, PH - fy, info); fy += b.h + (b.gapAfter || 0); } }
   }
-  doc.setProducer('PDF Studio (Word → PDF)');
+  doc.setProducer('PDF Vista (Word → PDF)');
   const title = D.doc && (await D.xml('docProps/core.xml'))?.getElementsByTagNameNS('*', 'title')[0]?.textContent; if (title) doc.setTitle(title);
   // what Word has that this does not draw
   const xmlText = new XMLSerializer().serializeToString(D.doc);
@@ -466,7 +466,7 @@ async function imageOf(page, id) {
 }
 // the pictures a page paints, with where they land (page space, y up); and the boxes of its lines / rules
 async function pageGraphics(page) {
-  const { OPS } = await import('../vendor/pdf.min.mjs?v=2.48.0');
+  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.0.0');
   const ol = await page.getOperatorList(), out = [], paths = [];
   let m = [1, 0, 0, 1, 0, 0]; const stack = [];
   const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
@@ -622,8 +622,8 @@ async function lineColours(page, lines) {
   return out;
 }
 export async function pdfToDocx(pdfBytes, { onProgress } = {}) {
-  const { pdfjsLib, PDFJS_OPTS } = await import('./lib.js?v=2.48.0');
-  const { linesFromContent } = await import('./state.js?v=2.48.0');
+  const { pdfjsLib, PDFJS_OPTS } = await import('./lib.js?v=1.0.0');
+  const { linesFromContent } = await import('./state.js?v=1.0.0');
   const pdf = await pdfjsLib.getDocument({ ...PDFJS_OPTS, data: pdfBytes.slice() }).promise;
   const media = [], warnings = [], body = [];
   let first = { w: 612, h: 792 }, tables = 0, positioned = 0;
@@ -895,7 +895,7 @@ export async function pdfToDocx(pdfBytes, { onProgress } = {}) {
   const files = [
     { name: '[Content_Types].xml', bytes: enc.encode(X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>') },
     { name: '_rels/.rels', bytes: enc.encode(X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>') },
-    { name: 'docProps/core.xml', bytes: enc.encode(X + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:creator>PDF Studio</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</dcterms:created></cp:coreProperties>`) },
+    { name: 'docProps/core.xml', bytes: enc.encode(X + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:creator>PDF Vista</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</dcterms:created></cp:coreProperties>`) },
     { name: 'word/_rels/document.xml.rels', bytes: enc.encode(X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>' + media.map((_, i) => `<Relationship Id="rIdImg${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image${i + 1}.${extOf(media[i])}"/>`).join('') + '</Relationships>') },
     { name: 'word/styles.xml', bytes: enc.encode(X + '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>') },
     { name: 'word/document.xml', bytes: enc.encode(X + `<w:document ${NS}><w:body>${body.join('')}${sect}</w:body></w:document>`) },

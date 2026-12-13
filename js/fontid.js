@@ -1,11 +1,11 @@
 // Font identification for "edit existing text": read the font name the PDF gives, say honestly what it is and what
-// PDF Studio will type with. Four outcomes:
+// PDF Vista will type with. Four outcomes:
 //   exact    – the same font is bundled: used as is
 //   metric   – not bundled; a free twin with the same letter widths is (Calibri → Carlito, Arial → Arimo …)
 //   near     – not bundled; the closest look-alike is used, and the app says so
 //   guess    – a real name, but not one we know: nearest by its style (serif / sans / mono), say so
 //   unknown  – the PDF only carries a made-up name (subset tag, "CIDFont+F1", "T3" …): can't be identified, user picks
-import { FAMILIES } from './state.js?v=2.48.0';
+import { FAMILIES } from './state.js?v=1.0.0';
 
 const norm = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 // [pattern on the normalised name, family, kind]; first match wins, so specific names come before general ones
@@ -97,7 +97,7 @@ export function describeFont(id, size) {
     case 'exact': return `${id.shown}${sty && !/bold|italic/i.test(id.shown) ? ' ' + sty : ''}, ${pt} — ${F?.user ? 'your font' : 'bundled'}: exact match.`;
     case 'metric': return `${id.shown}, ${pt} — not bundled; using ${use}, its free twin with the same letter widths.`;
     case 'near': return `${id.shown}, ${pt} — not bundled; using the nearest match, ${use}. Have the font? Font menu → Add a font.`;
-    case 'guess': return `${id.shown}, ${pt} — not bundled and not one PDF Studio knows; using ${use} by its style. Pick another font, or add yours (Font menu → Add a font).`;
+    case 'guess': return `${id.shown}, ${pt} — not bundled and not one PDF Vista knows; using ${use} by its style. Pick another font, or add yours (Font menu → Add a font).`;
     case 'symbol': return `${id.shown}, ${pt} — a symbol font; using ${use}. Symbols may not match.`;
     default: return `This text's font can't be identified — the PDF only calls it “${id.pdfName}”. ${pt}. Pick the closest font.`;
   }

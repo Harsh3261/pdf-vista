@@ -1,7 +1,7 @@
 {
-  "name": "PDF Studio",
-  "short_name": "PDF Studio",
-  "description": "View, edit, annotate, fill, sign and reorganise PDFs on your device.",
+  "name": "PDF Vista",
+  "short_name": "PDF Vista",
+  "description": "View, edit, annotate, fill, sign, OCR, compare and convert PDFs entirely on your device.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

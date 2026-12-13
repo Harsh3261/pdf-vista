@@ -2,11 +2,11 @@
 // Bookmarks are read from every PDF the document is made of, follow their pages when pages are moved, can be added,
 // renamed and deleted, and are written fresh on save. Links: a page link jumps (with a Back button), a web link asks
 // before it opens. Properties: file facts, and title / author / subject / keywords that are written on save.
-import { el, $, fmtBytes } from './lib.js?v=2.48.0';
-import { S, srcById, checkpoint, emit, pageMeta, textLines } from './state.js?v=2.48.0';
-import { openSheet, closeSheet, toast, modal, promptText } from './ui.js?v=2.48.0';
-import { icon } from './icons.js?v=2.48.0';
-import { V, scrollToPage } from './viewer.js?v=2.48.0';
+import { el, $, fmtBytes } from './lib.js?v=1.0.0';
+import { S, srcById, checkpoint, emit, pageMeta, textLines } from './state.js?v=1.0.0';
+import { openSheet, closeSheet, toast, modal, promptText } from './ui.js?v=1.0.0';
+import { icon } from './icons.js?v=1.0.0';
+import { V, scrollToPage } from './viewer.js?v=1.0.0';
 
 // ---------- destinations ----------
 // a PDF destination (name or explicit array) of source `srcId` → {key of the page here, top (user space) | null}
@@ -42,8 +42,8 @@ function showBack(was) {
 export async function followLink(pv, a) {
   const url = a.url || a.unsafeUrl;
   if (url) {
-    if (!/^(https?:|mailto:|tel:)/i.test(url)) { toast(`This link is to “${url.slice(0, 60)}”, which PDF Studio doesn't open.`, true); return; }
-    const body = el('div', {}, el('p', { text: 'This link opens outside PDF Studio:' }), el('p', { class: 'link-url', text: url }));
+    if (!/^(https?:|mailto:|tel:)/i.test(url)) { toast(`This link is to “${url.slice(0, 60)}”, which PDF Vista doesn't open.`, true); return; }
+    const body = el('div', {}, el('p', { text: 'This link opens outside PDF Vista:' }), el('p', { class: 'link-url', text: url }));
     await modal('Open link?', body, [{ label: 'Cancel', value: null },
       { label: 'Copy', value: () => { navigator.clipboard?.writeText(url).then(() => toast('Link copied.'), () => toast('Copying is blocked here.', true)); return 'copy'; } },
       { label: 'Open', primary: true, value: () => { window.open(url, '_blank', 'noopener'); return 'open'; } }]);
@@ -54,11 +54,11 @@ export async function followLink(pv, a) {
   if (named !== undefined) { if (S.pages[named]) goTo({ key: S.pages[named].key, top: null }, true); return; }
   if (a.dest != null) {
     const t = await resolveDest(pv.entry.src, a.dest);
-    if (!t) { toast('This link points to a place PDF Studio can’t find in the file.', true); return; }
+    if (!t) { toast('This link points to a place PDF Vista can’t find in the file.', true); return; }
     if (!t.key) { toast('This link goes to a page that is no longer in this document.', true); return; }
     goTo(t, true); return;
   }
-  toast('This link has no target PDF Studio can follow (it may run a script).', true);
+  toast('This link has no target PDF Vista can follow (it may run a script).', true);
 }
 
 // ---------- bookmarks ----------

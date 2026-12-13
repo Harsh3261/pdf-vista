@@ -2,11 +2,11 @@
 // Footer", "Bates Numbering" and "Watermark". Kept as settings of the document (S.marks), so page numbers stay right
 // when pages are moved, added or deleted; drawn on screen over each page and written into the page content on save.
 // Undo covers them.
-import { el, $ } from './lib.js?v=2.48.0';
-import { S, FAMILIES, fontOptions, textBoxSize, measure, checkpoint, emit, effView, effRot, Viewport } from './state.js?v=2.48.0';
-import { rectFromAnchor } from './lib.js?v=2.48.0';
-import { openSheet, closeSheet, toast, swatches, range, check, seg } from './ui.js?v=2.48.0';
-import { icon } from './icons.js?v=2.48.0';
+import { el, $ } from './lib.js?v=1.0.0';
+import { S, FAMILIES, fontOptions, textBoxSize, measure, checkpoint, emit, effView, effRot, Viewport } from './state.js?v=1.0.0';
+import { rectFromAnchor } from './lib.js?v=1.0.0';
+import { openSheet, closeSheet, toast, swatches, range, check, seg } from './ui.js?v=1.0.0';
+import { icon } from './icons.js?v=1.0.0';
 
 export const HF_DEF = () => ({ slots: { hl: '', hc: '', hr: '', fl: '', fc: 'Page {page} of {pages}', fr: '' }, family: 'sans', size: 9, color: '#000000', bold: false, margin: 36, from: 1, to: 0, start: 1, bates: { prefix: '', start: 1, digits: 6, suffix: '' }, date: '' });
 export const WM_DEF = () => ({ text: 'CONFIDENTIAL', family: 'sans', bold: true, size: 0, color: '#d62828', opacity: 0.22, angle: 45, pos: 'center', behind: true, from: 1, to: 0 });
@@ -19,7 +19,7 @@ const COLORS = ['#000000', '#404040', '#1f5fd6', '#d62828', '#1a7f37'];
 
 export function dateStr() {
   const d = new Date(), p = (n) => String(n).padStart(2, '0');
-  const f = localStorage.getItem('pdfstudio.datefmt') || 'YYYY-MM-DD', mon = d.toLocaleString('en-US', { month: 'short' });
+  const f = localStorage.getItem('pdfvista.datefmt') || 'YYYY-MM-DD', mon = d.toLocaleString('en-US', { month: 'short' });
   return f.replace('YYYY', d.getFullYear()).replace('MMM', mon).replace('MM', p(d.getMonth() + 1)).replace('DD', p(d.getDate()));
 }
 const fileBase = () => (S.fileName || 'document').replace(/\.pdf$/i, '');

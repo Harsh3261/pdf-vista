@@ -2,5 +2,6 @@
 <rect width="512" height="512" rx="112" fill="url(#bg)"/>
 <path d="M150 88h146l82 82v254a20 20 0 0 1-20 20H150a20 20 0 0 1-20-20V108a20 20 0 0 1 20-20z" fill="#f3f2ee"/>
 <path d="M296 88v62a20 20 0 0 0 20 20h62z" fill="url(#t)"/>
-<path d="M178 230h150M178 276h150M178 322h96" stroke="#c9cbc6" stroke-width="18" stroke-linecap="round"/>
-<path d="M170 392c26-34 44-36 52-14s18 22 34-4 30-26 40 0 24 18 52-12" fill="none" stroke="url(#t)" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/></svg>
+<circle cx="212" cy="236" r="24" fill="url(#t)"/>
+<path d="M164 388l70-86 48 54 40-46 56 78z" fill="url(#t)" opacity=".92"/>
+<path d="M164 388h214" stroke="#0b7d66" stroke-width="18" stroke-linecap="round"/></svg>
