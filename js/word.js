@@ -2,9 +2,9 @@
 // footers) and laid out into real PDF pages with real, searchable text in the bundled fonts that match Word's
 // (Calibri → Carlito, Cambria → Caladea, Arial → Arimo …). The other way, a PDF's lines are gathered into paragraphs
 // (size, bold / italic, alignment, the font's name) and written as a .docx; pages that are pictures go in as pictures.
-import { PL, fontkit, makeZip } from './lib.js?v=1.5.3';
-import { identifyFont } from './fontid.js?v=1.5.3';
-import { textRunsFor } from './save.js?v=1.5.3';
+import { PL, fontkit, makeZip } from './lib.js?v=1.5.4';
+import { identifyFont } from './fontid.js?v=1.5.4';
+import { textRunsFor } from './save.js?v=1.5.4';
 
 // ---------- zip ----------
 export async function readZip(bytes) {
@@ -466,7 +466,7 @@ async function imageOf(page, id) {
 }
 // the pictures a page paints, with where they land (page space, y up); and the boxes of its lines / rules
 async function pageGraphics(page) {
-  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.5.3');
+  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.5.4');
   const ol = await page.getOperatorList(), out = [], paths = [];
   let m = [1, 0, 0, 1, 0, 0]; const stack = [];
   const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
@@ -622,8 +622,8 @@ async function lineColours(page, lines) {
   return out;
 }
 export async function pdfToDocx(pdfBytes, { onProgress } = {}) {
-  const { pdfjsLib, PDFJS_OPTS } = await import('./lib.js?v=1.5.3');
-  const { linesFromContent } = await import('./state.js?v=1.5.3');
+  const { pdfjsLib, PDFJS_OPTS } = await import('./lib.js?v=1.5.4');
+  const { linesFromContent } = await import('./state.js?v=1.5.4');
   const pdf = await pdfjsLib.getDocument({ ...PDFJS_OPTS, data: pdfBytes.slice() }).promise;
   const media = [], warnings = [], body = [];
   let first = { w: 612, h: 792 }, tables = 0, positioned = 0;
@@ -902,5 +902,9 @@ export async function pdfToDocx(pdfBytes, { onProgress } = {}) {
     ...media.map((b, i) => ({ name: `word/media/image${i + 1}.${extOf(b)}`, bytes: b })),
   ];
   const blob = makeZip(files);
-  return { blob: new Blob([blob], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }), warnings: [...new Set(warnings)], paragraphs: body.length, tables };
+  const wIn = +(first.w / 72).toFixed(2), hIn = +(first.h / 72).toFixed(2);
+  const nearSz = (a, b, w, h) => (Math.abs(a - w) < 0.15 && Math.abs(b - h) < 0.15) || (Math.abs(a - h) < 0.15 && Math.abs(b - w) < 0.15);
+  const sizeName = nearSz(wIn, hIn, 8.5, 11) ? 'Letter' : nearSz(wIn, hIn, 8.27, 11.69) ? 'A4' : nearSz(wIn, hIn, 8.5, 14) ? 'Legal' : nearSz(wIn, hIn, 11, 17) ? 'Tabloid' : null;
+  const pageSize = sizeName ? `${sizeName} (${wIn} × ${hIn} in)` : `${wIn} × ${hIn} in`;
+  return { blob: new Blob([blob], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }), warnings: [...new Set(warnings)], paragraphs: body.length, tables, pages: pdf.numPages, pageSize };
 }
