@@ -2,10 +2,10 @@
 // pieces of a line set apart (table cells, label … value) go into columns found from where the page's multi-part
 // rows line up – so tables land cell for cell. Numbers become real numbers (1,250.50 → 1250.5; (3.20) → −3.2;
 // 12.5 % → 12.5; $1,200 → 1200), bold lines stay bold. Pictures, drawings and colours are not carried over.
-import { pdfjsLib, PDFJS_OPTS } from './lib.js?v=1.3.5';
-import { linesFromContent } from './state.js?v=1.3.5';
-import { identifyFont } from './fontid.js?v=1.3.5';
-import { makeXlsx, S_BOLD, decStyle } from './xlsx.js?v=1.3.5';
+import { pdfjsLib, PDFJS_OPTS } from './lib.js?v=1.3.6';
+import { linesFromContent } from './state.js?v=1.3.6';
+import { identifyFont } from './fontid.js?v=1.3.6';
+import { makeXlsx, S_BOLD, decStyle } from './xlsx.js?v=1.3.6';
 
 // a cell's text → a number when it is one
 // alone: the only piece on its line (not a table cell) – a number in brackets there is a reference dimension on a drawing,
@@ -17,6 +17,15 @@ export function cellValue(t, alone = false) {
   if (/^[-+−–]?(?:\d+\.?\d*|\.\d+)[eE][-+−]?\d+$/.test(s)) {
     const v = Number(s.replace(/[−–]/g, '-'));
     if (isFinite(v)) return v;
+  }
+  // engineering fractions (e.g. 7/16, 1-7/16, 1 3/8) with binary denominators (2, 4, 8, 16, 32, 64) so dates stay text
+  const fm = /^([-+−–])?\s*(?:([1-9]\d{0,2})[\s\-])?([1-9]\d{0,2})\s*\/\s*(2|4|8|16|32|64)$/.exec(s);
+  if (fm) {
+    const whole = fm[2] ? +fm[2] : 0, num = +fm[3], den = +fm[4];
+    if (!fm[2] || num < den) {
+      const v = whole + num / den;
+      return fm[1] && fm[1] !== '+' ? -v : v;
+    }
   }
   const m = /^(\(?)\s*([-+−–]?)\s*(?:(?:US|CA|AU)?[$€£¥₹])?\s*([-+−–]?)\s*([\d]{1,3}(?:[, \u00A0\u202F]\d{3})+|\d+)?([.,]\d+)?\s*(%?)\s*(\)?)$/.exec(s);
   if (!m || (!m[4] && !m[5])) return s;
@@ -41,6 +50,14 @@ function splitLine(L) {
     if (!cur) { cur = { str: '', x0: it.x, x1: it.x, fontName: it.fontName || L.fontName, size: it.size || L.size }; parts.push(cur); }
     if (cur.str && it.x - end > L.size * 0.15 && !/\s$/.test(cur.str)) cur.str += ' ';
     cur.str += it.str; end = it.x + it.w; cur.x1 = end;
+  }
+  // dual-unit engineering dimensions: "10.87 (.428)" → two positive numeric cells (10.87 and .428, not accounting negative)
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const pt = parts[i], raw = pt.str.trim();
+    const dm = /^([-+−–]?(?:\d+(?:\.\d+)?|\.\d+))\s*\(\s*(\d+(?:\.\d+)?|\.\d+)\s*\)$/.exec(raw);
+    if (!dm) continue;
+    const mid = pt.x0 + (pt.x1 - pt.x0) * (dm[1].length / raw.length);
+    parts.splice(i, 1, { ...pt, str: dm[1], x1: mid }, { ...pt, str: dm[2], x0: mid });
   }
   // dot leaders (a contents page, a price list – 2.46.9): the pieces either side are cells of their own, not one long
   // cell with the dots in it
@@ -133,10 +150,14 @@ export async function pdfToXlsx(pdfBytes, { onProgress } = {}) {
           if (cur != null && cur !== '') { const pv = typeof cur === 'object' ? cur.v : cur; row[k] = { v: String(pv) + ' ' + fixSym(sg.str), s: b ? S_BOLD : 0 }; }
           else if (typeof v === 'number' && /%\s*\)?$/.test(sg.str.trim())) row[k] = { v: v / 100, s: /[.,]\d/.test(sg.str) ? 11 : 10 }; // 12.5 % → 0.125 shown 12.50 %
           else row[k] = b ? { v, s: S_BOLD } : typeof v === 'number' && decStyle(sg.str) ? { v, s: decStyle(sg.str) } : v;
-          if (typeof v === 'number') numbers++; cells++;
           widths[k] = Math.max(widths[k], Math.min(60, String(sg.str).length + 2));
         }
-        out.push(Array.from(row, x => x ?? ''));
+        const finalRow = Array.from(row, x => x ?? '');
+        for (const c of finalRow) {
+          const cv = c && typeof c === 'object' ? c.v : c;
+          if (cv !== '' && cv != null) { cells++; if (typeof cv === 'number') numbers++; }
+        }
+        out.push(finalRow);
       }
       sheets.push({ name: `Page ${pn}`, rows: out, widths });
       page.cleanup();
