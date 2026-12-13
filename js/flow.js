@@ -12,8 +12,8 @@
 //   or into the footer, is marked red. On screen a moved block is shown as the page's own picture of it, moved; when
 //   saved, the page's own drawing operators and letters are moved (exactly: nothing is redrawn).
 // Everything here is recomputed from the page as it is (no hidden state but the amounts already applied: flowDy).
-import { S, ASC, lineH, lookOf, isInert, layoutLines, layoutRich, textLines, pageMeta, effView } from './state.js?v=1.5.0';
-import { padRect, uid } from './lib.js?v=1.5.0';
+import { S, ASC, lineH, lookOf, isInert, layoutLines, layoutRich, textLines, pageMeta, effView, srcById } from './state.js?v=1.5.1';
+import { padRect, uid, PL } from './lib.js?v=1.5.1';
 
 export const hooks = {}; // lineObject(pv, L) → { o } (panels.js), redraw(key), toast(msg, err)
 const ctxs = new Map(), ready = new Map(); // page key → Promise<context> / the context once known
@@ -67,8 +67,17 @@ export function pageCtx(entry) {
     const inBlock = new Map(); // line id → block index (a line inside a block moves with it)
     for (const L of lines) { const cx = (L.rect[0] + L.rect[2]) / 2, cy = (L.rect[1] + L.rect[3]) / 2; const k = blocks.findIndex(b => cx > b[0] && cx < b[2] && cy > b[1] && cy < b[3]); if (k >= 0) inBlock.set(L.id, k); }
     const bottom = v ? v[1] : 0, h = v ? v[3] - v[1] : 792;
-    // the footer zone: the lowest 7 % of the page (page numbers, revision lines) is never pushed
-    const floor = bottom + h * 0.07;
+    // the footer zone: the lowest 7 % of the page (page numbers, revision lines) is never pushed;
+    // also include isolated small footer blocks (<= 8.5 pt, > 36 pt gap above) within the bottom 11 %
+    let floor = bottom + h * 0.07;
+    const lowBand = bottom + h * 0.11;
+    const sortedY = [...lines].filter(L => !L.ocr && L.rect[1] < lowBand + 60).sort((a, b) => a.rect[1] - b.rect[1]);
+    for (let i = 0; i < sortedY.length; i++) {
+      const L = sortedY[i];
+      if (L.rect[3] > lowBand || L.size > 8.5) continue;
+      const above = sortedY.find(M => M.rect[1] > L.rect[3] + 2);
+      if (!above || above.rect[1] - L.rect[3] > 36) floor = Math.max(floor, L.rect[3] + 1);
+    }
     // the header zone: the top 8 % (running titles, document numbers) – what continues from the page before goes under it
     const ceil = (v ? v[3] : 792) - h * 0.08;
     const out = { key: entry.key, lines, blocks, inBlock, floor, ceil, rules, vrules, items, left: v ? v[0] : 0, right: v ? v[2] : 612 };
@@ -78,7 +87,7 @@ export function pageCtx(entry) {
 }
 // every drawing on the page as a box: painted paths (rules, boxes, shapes), pictures, embedded drawings (forms)
 export async function graphics(page) {
-  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.5.0');
+  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.5.1');
   const ol = await page.getOperatorList(), out = [];
   let m = [1, 0, 0, 1, 0, 0]; const st = [];
   const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
@@ -432,8 +441,8 @@ export function layout(ctx, objs, opts = {}) {
   const hits = (r, b) => b[0] < r[2] && b[2] > r[0] && b[1] < r[3] - 0.5 && b[3] > r[1] + 0.5;
   const contains = (b, r) => b[0] <= r[0] + 0.5 && b[1] <= r[1] + 0.5 && b[2] >= r[2] - 0.5 && b[3] >= r[3] - 0.5;
   const bad = (r0, d) => { if (!d) return false; const r = [r0[0], r0[1] + d, r0[2], r0[3] + d]; return r[1] < ctx.floor || still.some(b => b !== r0 && hits(r, b) && !contains(b, r0)); };
-  // with a page after it (opts.carry): lines pushed past the footer zone go on to that page – not marked, carried
-  const offLines = new Set(opts.carry ? ctx.lines.filter(L => !owned.has(L.id) && !ctx.inBlock.has(L.id) && (lineDy.get(L.id) || 0) < 0 && (L.rect[1] + L.rect[3]) / 2 + lineDy.get(L.id) < ctx.floor).map(L => L.id) : []);
+  // with a page after it (opts.carry): lines originally ABOVE the footer zone that get pushed past it go on to the next page – never pre-existing footer lines
+  const offLines = new Set(opts.carry ? ctx.lines.filter(L => !owned.has(L.id) && !ctx.inBlock.has(L.id) && L.rect[1] >= ctx.floor - 0.5 && (lineDy.get(L.id) || 0) < 0 && (L.rect[1] + L.rect[3]) / 2 + lineDy.get(L.id) < ctx.floor).map(L => L.id) : []);
   const overLines = new Set(ctx.lines.filter(L => !ctx.inBlock.has(L.id) && !offLines.has(L.id) && bad(L.rect, lineDy.get(L.id))).map(L => L.id));
   // a table or picture pushed past the footer zone, with a page after it (2.43.6): it goes on to that page whole – not
   // one that stretches (a row grown inside it stays, marked), not one too tall for a page's body
@@ -566,17 +575,82 @@ export async function reconcile(pv) {
       }
       if ((o.fit ?? null) !== fit) { if (fit == null) delete o.fit; else o.fit = fit; changed = true; }
     }
-    if (next) nextChanged = await carryTo(pv, e, next, ctx, carry ? [...tails, ...ctx.lines.filter(L => P.offLines.has(L.id)).map(L => ({ L, top: L.rect[3] + (P.lineDy.get(L.id) || 0) })), ...[...P.offBlocks].map(k => ({ B: ctx.blocks[k], top: ctx.blocks[k][3] + (P.blockDy[k] || 0) }))] : []);
+    if (next) {
+      nextChanged = await carryTo(pv, e, next, ctx, carry ? [...tails, ...ctx.lines.filter(L => P.offLines.has(L.id)).map(L => ({ L, top: L.rect[3] + (P.lineDy.get(L.id) || 0) })), ...[...P.offBlocks].map(k => ({ B: ctx.blocks[k], top: ctx.blocks[k][3] + (P.blockDy[k] || 0) }))] : []);
+      const shrinkDelta = P.sources.reduce((s, x) => s + (x.delta < 0 ? -x.delta : 0), 0);
+      if (shrinkDelta > 8 && !tails.length && !P.offLines.size) {
+        const pulled = await pullBackSavedCarry(e, next, ctx, shrinkDelta);
+        if (pulled) { changed = true; nextChanged = true; }
+      }
+    }
     e.flowLineDy = new Map(ctx.lines.filter(L => ctx.inBlock.has(L.id) && (P.lineDy.get(L.id) || P.lineDx.get(L.id))).map(L => [L.id, P.lineDy.get(L.id) || 0]));
     e.flowLineDx = new Map(ctx.lines.filter(L => ctx.inBlock.has(L.id) && P.lineDx.get(L.id)).map(L => [L.id, P.lineDx.get(L.id)]));
     if (JSON.stringify(blocks) !== JSON.stringify(e.flowBlocks || [])) { e.flowBlocks = blocks; changed = true; }
     if (changed) hooks.redraw?.(e.key);
     const overflow = P.overLines.size + P.overBlocks.size, was = e.flowOver || 0; e.flowOver = overflow;
     if (overflow !== was) hooks.props?.();
-    if (nextChanged) { const cs = next.objs.filter(o => o.carried?.from === e.key), nb = cs.filter(o => o.block).length, n = cs.filter(o => !o.block).reduce((t, o) => t + (o.carried.lines || 1), 0); /* (a paragraph's tail: its lines counted, 2.45.9) */ if (cs.length) hooks.toast?.(`${[n ? `${n} ${n > 1 ? 'lines' : 'line'}` : '', nb ? `${nb} ${nb > 1 ? 'tables or pictures' : 'table or picture'}` : ''].filter(Boolean).join(' and ')} ${n + nb > 1 ? 'continue' : 'continues'} on page ${S.pages.indexOf(next) + 1}.`); }
+    if (nextChanged) { const cs = next.objs.filter(o => o.carried?.from === e.key && (o.block || (o.text || '').trim())), nb = cs.filter(o => o.block).length, n = cs.filter(o => !o.block).reduce((t, o) => t + (o.carried.lines || 1), 0); /* (a paragraph's tail: its lines counted, 2.45.9) */ if (cs.length) hooks.toast?.(`${[n ? `${n} ${n > 1 ? 'lines' : 'line'}` : '', nb ? `${nb} ${nb > 1 ? 'tables or pictures' : 'table or picture'}` : ''].filter(Boolean).join(' and ')} ${n + nb > 1 ? 'continue' : 'continues'} on page ${S.pages.indexOf(next) + 1}.`); }
     if (overflow > was) hooks.toast?.(`${overflow} ${overflow > 1 ? 'things' : 'thing'} pushed down no longer fit${overflow > 1 ? '' : 's'} – into text or a drawing that stays, or the footer. Marked red: shorten the text, or choose “Text below: stays”.`, true);
     return { overflow, changed };
   } finally { busy--; if (nextChanged) hooks.changed?.(next.key); }
+}
+// ---------- saved /VistaCarry pull-back across save & reopen ----------
+const savedCarryCache = new WeakMap();
+async function savedCarryFor(src) {
+  if (!src?.bytes) return null;
+  if (savedCarryCache.has(src)) return savedCarryCache.get(src);
+  try {
+    const meta = await src.pdf?.getMetadata?.().catch(() => null);
+    if (!String(meta?.info?.Producer || '').includes('PDF Vista')) { savedCarryCache.set(src, null); return null; }
+    const doc = await PL.PDFDocument.load(src.bytes, { ignoreEncryption: true, updateMetadata: false });
+    const raw = doc.catalog.get(PL.PDFName.of('VistaCarry'));
+    const txt = raw?.decodeText ? raw.decodeText() : null;
+    const parsed = txt ? JSON.parse(txt) : null;
+    savedCarryCache.set(src, Array.isArray(parsed) ? parsed : null);
+    return savedCarryCache.get(src);
+  } catch { savedCarryCache.set(src, null); return null; }
+}
+async function pullBackSavedCarry(e, next, ctx, shrinkDelta) {
+  if (!e.src || e.src !== next.src) return false;
+  const src = srcById(e.src);
+  const meta = await savedCarryFor(src);
+  if (!meta?.length) return false;
+  const rec = meta.find(m => m.from === e.idx && m.to === next.idx && !m._pulled);
+  if (!rec || !rec.items?.length) return false;
+  const activeBottoms = [
+    ...e.objs.filter(o => o.type === 'textedit' && !o.gone && !o.pulledBack).map(o => o.rect[1]),
+    ...ctx.lines.filter(L => L.rect[1] >= ctx.floor - 0.5 && !e.objs.some(o => o.type === 'textedit' && (o.lineId === L.id || (o.lineIds || []).includes(L.id)))).map(L => L.rect[1]),
+  ];
+  const startY = (activeBottoms.length ? Math.min(...activeBottoms) : ctx.ceil) - 6;
+  const availH = Math.max(0, startY - ctx.floor);
+  if (availH < 12) return false;
+  let curY = startY;
+  const pulledItems = [];
+  let prevTop = null;
+  for (const it of rec.items) {
+    const ih = Math.max(8, it.rect[3] - it.rect[1]);
+    const gap = prevTop != null ? Math.max(0, prevTop - it.rect[3]) : 0;
+    if (curY - gap - ih < ctx.floor - 2 && pulledItems.length) break;
+    curY -= gap;
+    const nr = [it.rect[0], curY - ih, it.rect[2], curY];
+    pulledItems.push({ ...it, rect: nr });
+    prevTop = it.rect[1];
+    curY -= ih;
+  }
+  if (!pulledItems.length) return false;
+  const coveredRect = [
+    Math.min(...rec.items.slice(0, pulledItems.length).map(it => it.rect[0])) - 2,
+    Math.min(...rec.items.slice(0, pulledItems.length).map(it => it.rect[1])) - 2,
+    Math.max(...rec.items.slice(0, pulledItems.length).map(it => it.rect[2])) + 2,
+    Math.max(...rec.items.slice(0, pulledItems.length).map(it => it.rect[3])) + 2,
+  ];
+  next.objs = next.objs.filter(o => !o.pulledCover || o.pulledCover !== e.key);
+  next.objs.push({ id: uid(), type: 'whiteout', rect: coveredRect, color: '#ffffff', pulledCover: e.key });
+  e.objs = e.objs.filter(o => !o.pulledBack);
+  for (const it of pulledItems) e.objs.push({ id: uid(), type: 'text', ...it, rot: 0, pulledBack: true });
+  rec._pulled = true;
+  hooks.toast?.(`Pulled ${pulledItems.length} carried line${pulledItems.length > 1 ? 's' : ''} back from page ${S.pages.indexOf(next) + 1}.`);
+  return true;
 }
 // ---------- carried to the next page (2.43.0) ----------
 // the page after this one, if it is one of a PDF (text can go there)
@@ -618,18 +692,20 @@ async function carryTo(pv, e, next, c1, items) {
         o = { type: 'image', block: { src: e.src, idx: e.idx, box: B.map(v => +v.toFixed(2)), snap }, rot: 0, rect: [B[0], cur - h, B[2], cur] };
         prevBottom = it.top - (it.B[3] - it.B[1]);
       } else if (it.L) {
-        const m = hooks.lineObject?.(pv, it.L)?.o; if (!m) continue;
+        const m = hooks.lineObject?.(pv, it.L)?.o; if (!m || !(m.text || '').trim()) continue;
         const h = it.L.rect[3] - it.L.rect[1];
         o = { type: 'text', text: m.text, family: m.family, size: m.size, color: m.color, bold: !!m.bold, italic: !!m.italic, ...(m.spans?.length ? { spans: m.spans } : {}), rot: 0, rect: [it.L.rect[0], cur - h, it.L.rect[2] + 2, cur] };
         prevBottom = it.top - h;
       } else {
         const t = it.o, lh = lineH(t), rich = t.spans?.length ? layoutRich(t) : null, lines = rich ? rich.map(l => l.segs.map(z => z.t).join('')) : layoutLines(t), rest = lines.slice(it.k);
+        const nonEmpty = rest.filter(l => l.trim()).length;
+        if (!nonEmpty) continue;
         // its bold, italic and coloured words go with it (2.43.6: they came over in the main style)
         let tailSpans = null;
         if (rich) { tailSpans = []; rich.slice(it.k).forEach((l, n, all) => { for (const z of l.segs) tailSpans.push({ t: z.t, ...(z.b ? { b: true } : {}), ...(z.i ? { i: true } : {}), ...(z.c ? { c: z.c } : {}), ...(z.sup ? { sup: true } : z.sub ? { sub: true } : {}) }); if (n < all.length - 1) { const z = l.segs.at(-1) || {}; tailSpans.push({ t: t.wrapW && !l.end ? ' ' : '\n', ...(z.b ? { b: true } : {}), ...(z.i ? { i: true } : {}), ...(z.c ? { c: z.c } : {}) }); } }); }
         const h = rest.length * lh + 2;
         o = { type: 'text', text: tailSpans ? tailSpans.map(z => z.t).join('') : rest.join(t.wrapW ? ' ' : '\n'), ...(tailSpans ? { spans: tailSpans } : {}), family: t.family, size: t.size, color: t.color, bold: !!t.bold, italic: !!t.italic, rot: 0, ...(t.wrapW ? { wrapW: t.wrapW } : {}), ...(t.lead ? { lead: t.lead } : {}), align: t.align, rect: [t.rect[0], cur - h, t.rect[2], cur] };
-        prevBottom = it.top - rest.length * lh; o.nLines = rest.length;
+        prevBottom = it.top - rest.length * lh; o.nLines = nonEmpty;
       }
       cur = o.rect[1];
       o.id = uid(); made.push(o);
