@@ -1,4 +1,4 @@
-@import url('fonts.css?v=1.4.1');
+@import url('fonts.css?v=1.4.2');
 :root {
   /* PDF Vista — Obsidian Carbon & Burnished Copper (Dark; every text ≥ 4.5:1) */
   --bg: #0d0d10; --panel: #141418; --raised: #1c1c22; --raised2: #25252d; --line: #282832; --line2: #393947;
@@ -112,6 +112,10 @@ textarea.fw-in { padding: 2px; }
 .fw-sel:focus { opacity: 1; background: #fffbe8; color: #000; }
 .fw-sig { width: 100%; height: 100%; border: 1.5px dashed #4d6bff; background: rgba(77, 107, 255, .1); color: #2f4de0; font: 600 11px var(--ui); }
 .tboxes { position: absolute; inset: 0; pointer-events: none; }
+.sel-text { position: absolute; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+.sel-text.on { pointer-events: auto; user-select: text; -webkit-user-select: text; cursor: text; }
+.sel-text span { position: absolute; color: transparent; white-space: pre; overflow: hidden; transform-origin: 0 0; }
+.sel-text ::selection { background: rgba(var(--accent-rgb), .32); color: transparent; }
 .tbox { position: absolute; pointer-events: auto; border: 1px dashed rgba(var(--accent-rgb), .8); background: rgba(var(--accent-rgb), .06); cursor: text; border-radius: 2px; }
 .tbox:hover { background: rgba(var(--accent-rgb), .18); }
 
