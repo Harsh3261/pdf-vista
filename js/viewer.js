@@ -1,9 +1,9 @@
 // Page views: layout, lazy rendering, overlays (objects, search hits, selection, form widgets, text-edit boxes), zoom.
-import { pdfjsLib, svgEl, el, clamp, debounce, frame, isIOS, isTouch, freeCanvas, isPhotoPage, accentColor } from './lib.js?v=1.4.6';
-import { drawMarks } from './marks.js?v=1.4.6';
-import * as IsirData from './isirdata.js?v=1.4.6';
-import { S, pageMeta, viewport, pageAnnots, textLines, ocrLines, srcById, effRot } from './state.js?v=1.4.6';
-import { drawObj, drawCovers, ensureDefs, objBBox, RESIZABLE, setHitPad, setPageBox, setSelectedId } from './objects.js?v=1.4.6';
+import { pdfjsLib, svgEl, el, clamp, debounce, frame, isIOS, isTouch, freeCanvas, isPhotoPage, accentColor } from './lib.js?v=1.4.7';
+import { drawMarks } from './marks.js?v=1.4.7';
+import * as IsirData from './isirdata.js?v=1.4.7';
+import { S, pageMeta, viewport, pageAnnots, textLines, ocrLines, srcById, effRot } from './state.js?v=1.4.7';
+import { drawObj, drawCovers, ensureDefs, objBBox, RESIZABLE, setHitPad, setPageBox, setSelectedId } from './objects.js?v=1.4.7';
 const COARSE = window.matchMedia('(pointer:coarse)').matches;
 
 export const V = {
@@ -208,13 +208,16 @@ class PageView {
       svgEl('rect', { x: r[0], y: r[1], width: r[2] - r[0], height: r[3] - r[1], class: 'ff-prop' + (q.on ? ' on' : '') + (q.id === V.propCur ? ' cur' : ''), 'vector-effect': 'non-scaling-stroke' }, this.g);
     }
     if (V.preview && V.preview.key === this.key) V.preview.draw(this.g);
-    // selection
+    // selection (single or Shift+click multi-select)
     if (V.selected && V.selPage === this.key) {
-      const o = this.entry.objs.find(x => x.id === V.selected);
-      if (o) {
+      const ids = V.selIds?.size > 1 ? [...V.selIds] : [V.selected];
+      const multi = ids.length > 1;
+      for (const sid of ids) {
+        const o = this.entry.objs.find(x => x.id === sid);
+        if (!o) continue;
         const b = objBBox(o), pad = 3 / V.zoom;
         svgEl('rect', { x: b[0] - pad, y: b[1] - pad, width: b[2] - b[0] + 2 * pad, height: b[3] - b[1] + 2 * pad, class: 'sel-box', 'vector-effect': 'non-scaling-stroke' }, this.g);
-        if (RESIZABLE.has(o.type)) {
+        if (!multi && RESIZABLE.has(o.type)) {
           const hs = (COARSE ? 24 : 11) / V.zoom, r = o.rect;
           // handles sit just OUTSIDE the corners, so the whole item stays a move target (small items included)
           const out = hs * 0.45;
@@ -225,7 +228,7 @@ class PageView {
             svgEl('circle', { cx: r[xi], cy: r[yi], r: (COARSE ? 5.5 : 4.5) / V.zoom, class: 'handle-dot', 'vector-effect': 'non-scaling-stroke' }, this.g);
           });
         }
-        if (o.type === 'line') {
+        if (!multi && o.type === 'line') {
           const hs = (COARSE ? 24 : 11) / V.zoom;
           [0, 2].forEach(i => { svgEl('rect', { x: o.pts[i] - hs / 2, y: o.pts[i + 1] - hs / 2, width: hs, height: hs, class: 'handle', 'data-h': 'p' + i, 'vector-effect': 'non-scaling-stroke' }, this.g); svgEl('circle', { cx: o.pts[i], cy: o.pts[i + 1], r: (COARSE ? 5.5 : 4.5) / V.zoom, class: 'handle-dot', 'vector-effect': 'non-scaling-stroke' }, this.g); });
         }
