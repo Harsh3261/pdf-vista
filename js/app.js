@@ -1,28 +1,29 @@
 // App shell: tabs, tools, property bar, file handling, shortcuts, keyboard-safe layout.
-import * as Measure from './measure.js?v=1.0.0';
-import * as Flow from './flow.js?v=1.0.0';
-import { $, $$, el, readFile, loadImage, uid, debounce, frame, rectFromAnchor, baseName, isTouch, isIOS, edgeFor } from './lib.js?v=1.0.0';
-import { S, addSource, replaceSourceBytes, newEntry, onChange, emit, checkpoint, undo, redo, canUndo, canRedo, clearHistory, pageMeta, effRot, effView, FAMILIES, fontOptions, srcById, resetCaches, textBoxSize, balloonNext, subLetter } from './state.js?v=1.0.0';
-import { V, initViewer, syncPages, setZoom, scrollToPage, redraw, redrawAll, rerender, rebuildLayers, viewFor, layoutAll } from './viewer.js?v=1.0.0';
-import { attachPage, DRAW_TOOLS, P, saveProps, propKey, H, select, deleteSelected, duplicateSelected, findObj, placeAt, cancelDrag, addObj } from './tools.js?v=1.0.0';
-import { fitText, TYPE_LABEL, reflowPage } from './objects.js?v=1.0.0';
-import { icon } from './icons.js?v=1.0.0';
-import { toast, clearToast, busy, modal, swipeToClose, closeSheet, sheetOpen, swatches, range, promptText, pickerOpen, afterPicker } from './ui.js?v=1.0.0';
-import * as Panels from './panels.js?v=1.0.0';
-import * as Report from './report.js?v=1.0.0';
-import * as Scan from './scan.js?v=1.0.0';
-import * as ViewerMod from './viewer.js?v=1.0.0';
-import * as StateMod from './state.js?v=1.0.0';
-import * as SaveMod from './save.js?v=1.0.0';
-import * as Recent from './recent.js?v=1.0.0';
-import * as Recover from './recover.js?v=1.0.0';
-import * as Basics from './basics.js?v=1.0.0';
-import * as Theme from './theme.js?v=1.0.0';
-import * as UserFonts from './userfonts.js?v=1.0.0';
-import * as Compare from './compare.js?v=1.0.0';
-import * as Ocr from './ocr.js?v=1.0.0';
-import * as DocInfo from './docinfo.js?v=1.0.0';
-import * as Isir from './isir.js?v=1.0.0';
+import * as Measure from './measure.js?v=1.1.0';
+import * as Flow from './flow.js?v=1.1.0';
+import { $, $$, el, readFile, loadImage, uid, debounce, frame, rectFromAnchor, baseName, isTouch, isIOS, edgeFor } from './lib.js?v=1.1.0';
+import { S, addSource, replaceSourceBytes, newEntry, onChange, emit, checkpoint, undo, redo, canUndo, canRedo, clearHistory, pageMeta, effRot, effView, FAMILIES, fontOptions, srcById, resetCaches, textBoxSize, balloonNext, subLetter } from './state.js?v=1.1.0';
+import { V, initViewer, syncPages, setZoom, scrollToPage, redraw, redrawAll, rerender, rebuildLayers, viewFor, layoutAll } from './viewer.js?v=1.1.0';
+import { attachPage, DRAW_TOOLS, P, saveProps, propKey, H, select, deleteSelected, duplicateSelected, findObj, placeAt, cancelDrag, addObj } from './tools.js?v=1.1.0';
+import { fitText, TYPE_LABEL, reflowPage } from './objects.js?v=1.1.0';
+import { icon } from './icons.js?v=1.1.0';
+import { toast, clearToast, busy, modal, swipeToClose, closeSheet, sheetOpen, swatches, range, promptText, pickerOpen, afterPicker } from './ui.js?v=1.1.0';
+import * as Panels from './panels.js?v=1.1.0';
+import * as Report from './report.js?v=1.1.0';
+import * as Scan from './scan.js?v=1.1.0';
+import * as ViewerMod from './viewer.js?v=1.1.0';
+import * as StateMod from './state.js?v=1.1.0';
+import * as SaveMod from './save.js?v=1.1.0';
+import * as Recent from './recent.js?v=1.1.0';
+import * as Recover from './recover.js?v=1.1.0';
+import * as Basics from './basics.js?v=1.1.0';
+import * as Theme from './theme.js?v=1.1.0';
+import * as UserFonts from './userfonts.js?v=1.1.0';
+import * as Ocr from './ocr.js?v=1.1.0';
+import * as DocInfo from './docinfo.js?v=1.1.0';
+import * as Isir from './isir.js?v=1.1.0';
+import { attachScrollableBar, bindBarNavButtons } from './barscroll.js?v=1.1.0';
+import { initCommandUI } from './command.js?v=1.1.0';
 
 // Safety net: an error nothing else caught must never be silent. Say so, keep the work, let the user try again.
 let lastOops = 0;
@@ -45,7 +46,7 @@ const TABS = [
   { id: 'pages', label: 'Pages', icon: 'pages', def: 'hand', tools: [['@organize', 'Organize', 'grid'], ['@rotl', 'Rotate left', 'rotl'], ['@rotr', 'Rotate right', 'rotr'], ['@delpage', 'Delete page', 'trash'], ['@insertpdf', 'Insert PDF', 'insert'], ['@blank', 'Blank page', 'blank'], ['@imgpages', 'Add photos', 'image'], ['@scan', 'Scan page', 'scan'], ['@lookpage', 'Adjust scan', 'tune'], ['@bcard', 'Business card', 'id'], ['@extract', 'Extract', 'extract'], ['@split', 'Split', 'split'], ['@pagesize', 'Page size', 'crop'], ['-'], ['@headfoot', 'Header & footer', 'headfoot'], ['@watermark', 'Watermark', 'watermark'], ['@control', 'Document control', 'stamp']] },
   { id: 'export', label: 'Export', icon: 'export', def: 'hand', tools: [['@saveopts', 'Save PDF', 'save'], ['@print', 'Print', 'print'], ['@protect', 'Protect', 'lock'], ['@unlock', 'Unlock', 'unlock'], ['@compress', 'Compress', 'compress'], ['@images', 'Pages to images', 'pngs'], ['@copytext', 'Copy text', 'copy'], ['@word', 'Save as Word', 'word'], ['@excel', 'Save as Excel', 'excel'], ['@pdfa', 'Save as PDF/A', 'archive'], ['@ocr', 'Searchable (OCR)', 'ocrscan'], ['@extract', 'Extract pages', 'extract'], ['@split', 'Split', 'split']] },
 ];
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.1.0';
 let curTab = 'view';
 const narrow = () => window.innerWidth < 900;
 const TILES = [
@@ -105,12 +106,10 @@ export const STAMPS = [['APPROVED', '#1a9b5b'], ['NOT APPROVED', '#c62828'], ['R
   ['INSPECTED', '#1f6bff'], ['FIRST ARTICLE', '#1f6bff'], ['ON HOLD', '#d97706'], ['QUARANTINE', '#c62828'], ['USE AS IS', '#1a9b5b'], ['REWORK', '#d97706'], ['SCRAP', '#c62828'], ['RETURN TO SUPPLIER', '#c62828']];
 
 // ---------- startup ----------
+let stripEdges = () => { }, propEdges = () => { }, cmdUI = null;
 function init() {
   $('#btnOpen').innerHTML = icon('open'); $('#btnUndo').innerHTML = icon('undo'); $('#btnRedo').innerHTML = icon('redo');
   $('#btnSave .ico-slot').innerHTML = icon('save'); $('#btnClose').innerHTML = icon('close'); $('#sheetClose').innerHTML = icon('close');
-  $('#btnCmd .cmd-ico').innerHTML = icon('search'); $('#cmdPalIco').innerHTML = icon('search'); $('#cmdClose').innerHTML = icon('close');
-  if (/Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)) $('#cmdHint').textContent = '⌘K';
-  $('#btnCmd').onclick = () => openCmdPalette();
   $('#btnTheme').onclick = () => Theme.toggle();
   initViewer($('#scroller'), $('#pages'));
   const tabs = $('#tabs');
@@ -132,7 +131,7 @@ function init() {
     if (id === 'scan') { Scan.startScan(); return; }
     if (id === 'word') { wordStart(); return; }
     if (id === 'excel') { excelStart(); return; }
-    if (id === 'batch') { import('./batch.js?v=1.0.0').then(m => m.openBatch()).catch(e => toast('Batch could not start: ' + e.message, true)); return; }
+    if (id === 'batch') { import('./batch.js?v=1.1.0').then(m => m.openBatch()).catch(e => toast('Batch could not start: ' + e.message, true)); return; }
     if (id === 'merge') {
       const inp = el('input', { type: 'file', multiple: true, accept: 'application/pdf,.pdf,image/*,.docx,.xlsx,.csv', hidden: true, 'data-merge': 'input' });
       inp.addEventListener('change', async () => { const fs = [...inp.files]; inp.remove(); if (!fs.length) return; if (fs.length === 1) toast('One file chosen – add more with “Insert PDF” in the organizer.'); pendingIntent = 'merge'; await openFiles(fs); });
@@ -142,7 +141,10 @@ function init() {
     }
     pendingIntent = id; openPicker();
   };
-  window.__launchTile = launchTile;
+  const hOpen = $('#heroOpen'), hBlank = $('#heroBlank'), hMerge = $('#heroMerge');
+  if (hOpen) { hOpen.innerHTML = icon('open') + '<span>Open PDF or File</span>'; hOpen.onclick = () => openPicker(); }
+  if (hBlank) { hBlank.innerHTML = icon('blank') + '<span>New Blank PDF</span>'; hBlank.onclick = () => newBlank(); }
+  if (hMerge) { hMerge.innerHTML = icon('insert') + '<span>Merge PDFs</span>'; hMerge.onclick = () => launchTile('merge'); }
   const tiles = $('#tiles');
   for (const [id, label, sub, ic] of TILES) tiles.append(el('button', { type: 'button', class: 'tile', 'data-tile': id, html: `<span class="ti">${icon(ic)}</span><span class="tl">${label}</span><span class="ts">${sub}</span>`, onclick: () => launchTile(id) }));
   const catBox = $('#homeCats');
@@ -154,7 +156,10 @@ function init() {
       for (const b of catBox.children) b.setAttribute('aria-pressed', String(b.dataset.cat === cid));
       for (const tile of tiles.children) tile.hidden = !!(set && !set.has(tile.dataset.tile));
     };
-    for (const [cid, label] of TILE_CATS) catBox.append(el('button', { type: 'button', class: 'cat-pill', 'data-cat': cid, 'aria-pressed': String(cid === curCat), text: label, onclick: () => applyCat(cid) }));
+    for (const [cid, label, set] of TILE_CATS) {
+      const count = set ? set.size : TILES.length;
+      catBox.append(el('button', { type: 'button', class: 'cat-pill', 'data-cat': cid, 'aria-pressed': String(cid === curCat), html: `<span>${label}</span><span class="cat-n">${count}</span>`, onclick: () => applyCat(cid) }));
+    }
   }
   $('#bannerDone').onclick = () => { Panels.commitInline?.(); setTool(TABS.find(t => t.id === curTab).def); }; // (Done: the text being typed is finished too)
   $('#docTitle').onclick = () => renameDoc();
@@ -164,19 +169,26 @@ function init() {
   $('#btnSave').onclick = () => { Panels.commitInline?.(); Panels.openSave(); };
   $('#btnClose').onclick = () => { Panels.commitInline?.(); Panels.action('close'); }; // (2.46.2: in the corner, not in Export)
   swipeToClose($('#tray'), closeTray, (e) => $('#tray').classList.contains('fits') || !!e.target.closest('.grab')); swipeToClose($('#sheet'), () => closeSheet(), (e) => e.clientY - $('#sheet').getBoundingClientRect().top < 56);
-  // scrollable desktop toolstrip + propbar: fade masks, mouse-wheel horizontal scroll, and clickable ‹ / › arrows
-  for (const [id, wrapId] of [['toolstrip', 'stripWrap'], ['propbar', 'propWrap']]) {
-    const bar = $('#' + id), wrap = $('#' + wrapId);
-    bar.addEventListener('scroll', () => barEdges(bar, wrap), { passive: true });
-    bar.addEventListener('wheel', (e) => { if (bar.scrollWidth <= bar.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; bar.scrollLeft += e.deltaY; e.preventDefault(); }, { passive: false });
-  }
-  for (const btn of $$('.bar-nav')) {
-    btn.innerHTML = icon(btn.dataset.dir === '-1' ? 'left' : 'right');
-    btn.addEventListener('pointerdown', (e) => e.preventDefault());
-    btn.onclick = () => { const bar = $('#' + btn.dataset.scrollFor); if (!bar) return; bar.scrollBy({ left: Number(btn.dataset.dir) * Math.max(180, Math.round(bar.clientWidth * 0.65)), behavior: 'smooth' }); };
-  }
-  window.addEventListener('resize', () => { stripEdges(); propEdges(); });
-  initCmdPalette();
+  stripEdges = attachScrollableBar($('#toolstrip'), $('#stripWrap'));
+  propEdges = attachScrollableBar($('#propbar'), $('#propWrap'));
+  bindBarNavButtons();
+  cmdUI = initCommandUI({
+    tabs: TABS,
+    tiles: TILES,
+    hasDocument: () => S.pages.length > 0,
+    fileName: () => S.fileName,
+    currentTheme: () => Theme.current(),
+    beforeOpen: () => Panels.commitInline?.(),
+    runTool: (tabId, t) => { noteTool(t); if (tabId !== curTab) setTab(tabId, true); t.startsWith('@') ? Panels.action(t.slice(1)) : setTool(t); },
+    launchTile,
+    open: () => openPicker(),
+    save: () => { Panels.commitInline?.(); Panels.openSave(); },
+    rename: () => renameDoc(),
+    undo: () => doUndo(),
+    redo: () => doRedo(),
+    home: () => goHome(),
+    toggleTheme: () => Theme.toggle(),
+  });
   $('#sheetClose').onclick = () => closeSheet();
   $('#fileOpen').onchange = async (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) openFiles(f); };
   $('#fileWord').onchange = async (e) => { const f = [...e.target.files]; e.target.value = ''; if (f.length) openFiles(f); };
@@ -259,7 +271,7 @@ function init() {
   document.fonts?.addEventListener('loadingdone', () => {
     for (const p of S.pages) { let ch = false; for (const o of p.objs) if (o.type === 'text' || o.type === 'textedit') { fitText(o); ch = true; } if (ch) { reflowPage(p); redraw(p.key); } }
   });
-  window.__pdfstudio = window.__pdfvista = { S, V, ui: { toast }, Flow, setTool, setTab, openFiles, openCmdPalette, openShortcuts, Panels, Scan, Recent, Basics, Theme, UserFonts, Compare, DocInfo, viewer: ViewerMod, state: StateMod, save: SaveMod, version: APP_VERSION };
+  window.__pdfstudio = window.__pdfvista = { S, V, ui: { toast }, Flow, setTool, setTab, openFiles, openCmdPalette: () => cmdUI?.openPalette(), openShortcuts: () => cmdUI?.openShortcuts(), Panels, Scan, Recent, Basics, Theme, UserFonts, loadCompare: () => import('./compare.js?v=1.1.0'), DocInfo, viewer: ViewerMod, state: StateMod, save: SaveMod, version: APP_VERSION };
   // your fonts (kept on this device): every font menu offers "＋ Add a font…"; when the set changes, text re-measures
   StateMod.setAddFont(UserFonts.open);
   V.hooks.link = (pv, a) => DocInfo.followLink(pv, a);
@@ -449,17 +461,6 @@ export function setTab(id, silent, fromBack) {
   holdBack();
 }
 function closeTray() { $('#tray').hidden = true; }
-// horizontal overflow helper: toggles fade mask on the bar and clickable ‹ / › buttons on its wrapper
-function barEdges(bar, wrap) {
-  if (!bar) return;
-  const more = !bar.hidden && bar.scrollWidth - bar.clientWidth > 2;
-  const ml = more && bar.scrollLeft > 2;
-  const mr = more && bar.scrollLeft < bar.scrollWidth - bar.clientWidth - 2;
-  bar.classList.toggle('more-l', ml); bar.classList.toggle('more-r', mr);
-  if (wrap) { wrap.classList.toggle('more-l', ml); wrap.classList.toggle('more-r', mr); }
-}
-const stripEdges = () => barEdges($('#toolstrip'), $('#stripWrap'));
-const propEdges = () => barEdges($('#propbar'), $('#propWrap'));
 async function goHome() {
   if (!S.pages.length) return;
   if (S.dirty) { const ok = await modal('Back to the start screen', 'Close this document? Unsaved changes will be lost.', [{ label: 'Keep editing', value: false }, { label: 'Close it', value: true, danger: true }]); if (!ok) return; }
@@ -492,7 +493,7 @@ function initDoubleTap() {
 }
 function markTools() { for (const b of $$('#toolstrip .tool[aria-pressed], #tray .tool[aria-pressed]')) b.setAttribute('aria-pressed', String(b.dataset.t === V.tool)); Report.markReportBar(); }
 export async function setTool(t) { if (t !== 'hand') Recover.prime(); // (the files go into the unsaved-work copy as editing starts, 2.45.3)
-  if (t === 'edittext') { Panels.preloadPhotos?.(); setTimeout(() => { if (V.tool === 'edittext' && S.pages.length) import('./ocr.js?v=1.0.0').then(O => O.autoRead(() => V.tool === 'edittext', () => updateChrome())).catch(() => { }); }, 300); } // (photo pages: their colours read from the photo; picture pages: their words read by themselves, 2.44.1)
+  if (t === 'edittext') { Panels.preloadPhotos?.(); setTimeout(() => { if (V.tool === 'edittext' && S.pages.length) import('./ocr.js?v=1.1.0').then(O => O.autoRead(() => V.tool === 'edittext', () => updateChrome())).catch(() => { }); }, 300); } // (photo pages: their colours read from the photo; picture pages: their words read by themselves, 2.44.1)
   const prev = V.tool;
   if (prev === t && !['image'].includes(t)) { markTools(); renderProps(); return; }
   cancelDrag();
@@ -650,7 +651,7 @@ function renderPropsInner() {
       // (from the signature as it is now – the bar may have been drawn before the last change; no colour chosen yet means
       // the colour it was drawn in, not black: a blue signature made bolder went black, 2.48.0)
       const restyle = (patch, k) => { const lv = findObj(V.selPage, o.id) || o; const cur = o._inkWant = { color: o._inkWant?.color ?? lv.inkColor ?? null, weight: o._inkWant?.weight ?? lv.inkWeight ?? 0, ...patch }; const seq = o._inkSeq = (o._inkSeq || 0) + 1;
-        import('./inkstyle.js?v=1.0.0').then(m => m.restyle(o, cur)).then(({ id, base, drawn }) => { if (seq !== o._inkSeq) return; delete o._inkWant; const same = (a, b) => { if (!a || !b) return false; const p = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return A.every((v, i) => Math.abs(v - B[i]) < 40); }; mutateSel(x => { x.asset = id; x.inkBase = base; if (cur.color) x.inkColor = cur.color; else delete x.inkColor; x.inkWeight = cur.weight; if ((!cur.color || same(cur.color, drawn)) && !x.inkWeight) { /* (as drawn again: the original itself) */ x.asset = base; delete x.inkBase; delete x.inkColor; delete x.inkWeight; } }, k); })
+        import('./inkstyle.js?v=1.1.0').then(m => m.restyle(o, cur)).then(({ id, base, drawn }) => { if (seq !== o._inkSeq) return; delete o._inkWant; const same = (a, b) => { if (!a || !b) return false; const p = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return A.every((v, i) => Math.abs(v - B[i]) < 40); }; mutateSel(x => { x.asset = id; x.inkBase = base; if (cur.color) x.inkColor = cur.color; else delete x.inkColor; x.inkWeight = cur.weight; if ((!cur.color || same(cur.color, drawn)) && !x.inkWeight) { /* (as drawn again: the original itself) */ x.asset = base; delete x.inkBase; delete x.inkColor; delete x.inkWeight; } }, k); })
           .catch(e => toast('The signature could not be restyled: ' + (e.message || e), true)); };
       add(el('label', { text: 'Ink' }), colorCtl(INK, o.inkColor || '#111111', (c) => restyle({ color: c }, 'inkc')));
       add(range('Thickness', -1, 3, 1, o.inkWeight || 0, (v) => restyle({ weight: v }, 'inkw'), v => v > 0 ? 'Bolder +' + v : v < 0 ? 'Thinner' : 'As drawn'));
@@ -687,7 +688,7 @@ function renderPropsInner() {
     if (o.type === 'link') add(info(linkLabel(o) || 'Goes nowhere yet', true), btn('edit', 'Change link', () => askLink(o, false)));
     if (o.type === 'field') { add(btn('edit', 'Field properties', () => Panels.openField(o))); add(info('Fillable after saving')); }
     if (o.type !== 'markup') {
-      const nudge = (dx, dy, label, ch) => el('button', { type: 'button', class: 'tg nud', text: ch, 'aria-label': label, onclick: () => import('./objects.js?v=1.0.0').then(({ translateObj }) => mutateSel(x => translateObj(x, dx, dy), 'nudge')) });
+      const nudge = (dx, dy, label, ch) => el('button', { type: 'button', class: 'tg nud', text: ch, 'aria-label': label, onclick: () => import('./objects.js?v=1.1.0').then(({ translateObj }) => mutateSel(x => translateObj(x, dx, dy), 'nudge')) });
       add(el('div', { class: 'grp nudges', title: 'Nudge 1 pt' }, nudge(-1, 0, 'Nudge left', '←'), nudge(0, 1, 'Nudge up', '↑'), nudge(0, -1, 'Nudge down', '↓'), nudge(1, 0, 'Nudge right', '→')));
     }
     add(btn('duplicate', 'Duplicate', () => duplicateSelected()), btn('trash', 'Delete', () => deleteSelected(), 'danger'));
@@ -904,10 +905,10 @@ async function excelToPdfFiles(files) {
     if (/\.xls$/i.test(f.name)) { toast(`“${f.name}” is an old Excel file (.xls). Save it as .xlsx in Excel first.`, true); continue; }
     busy(`Making a PDF from “${f.name}”…`);
     try {
-      const X = await import('./xlpdf.js?v=1.0.0');
+      const X = await import('./xlpdf.js?v=1.1.0');
       const base = f.name.replace(/\.(xlsx|xlsm|csv)$/i, '');
       let r;
-      if (/\.csv$/i.test(f.name) || /text\/csv/.test(f.type)) { const { readCsv } = await import('./xlsx.js?v=1.0.0'); r = await X.xlsxToPdf(null, { name: base, csv: readCsv(new TextDecoder().decode(await readFile(f)), { raw: true }), onProgress: (m) => busy(m) }); }
+      if (/\.csv$/i.test(f.name) || /text\/csv/.test(f.type)) { const { readCsv } = await import('./xlsx.js?v=1.1.0'); r = await X.xlsxToPdf(null, { name: base, csv: readCsv(new TextDecoder().decode(await readFile(f)), { raw: true }), onProgress: (m) => busy(m) }); }
       else r = await X.xlsxToPdf(await readFile(f), { name: base, onProgress: (m) => busy(m) });
       out.push(new File([r.bytes], base + '.pdf', { type: 'application/pdf' }));
       const sh = r.sheets.filter(x => x.pages);
@@ -927,7 +928,7 @@ async function wordToPdfFiles(files) {
     if (!/\.docx$/i.test(f.name) && f.type !== 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') { out.push(f); continue; }
     busy(`Making a PDF from “${f.name}”…`);
     try {
-      const W = await import('./word.js?v=1.0.0');
+      const W = await import('./word.js?v=1.1.0');
       const r = await W.docxToPdf(await readFile(f), { onProgress: (m) => busy(m) });
       out.push(new File([r.bytes], f.name.replace(/\.docx$/i, '') + '.pdf', { type: 'application/pdf' }));
       setTimeout(() => toast(`“${f.name}” → ${r.pages} page${r.pages > 1 ? 's' : ''} of PDF.${r.warnings.length ? ' ' + r.warnings.join(' ') : ''} Check it, then Save.`, !!r.warnings.length), 400);
@@ -956,7 +957,7 @@ export async function openFiles(files, handle) {
 // A damaged PDF: rebuild it (repair.js) and open the rebuilt copy, saying what happened
 async function openRepaired(bytes, name, why) {
   busy(`“${name}” is damaged – repairing it…`);
-  const { repairPdf } = await import('./repair.js?v=1.0.0');
+  const { repairPdf } = await import('./repair.js?v=1.1.0');
   let r;
   try { r = await repairPdf(bytes, { onProgress: (m) => busy(m) }); }
   catch (e) { throw new Error(/not a PDF/.test(e.message) ? 'it is not a PDF file (nothing in it is PDF data)' : `it is damaged and could not be repaired (${e.message || e})`); }
@@ -969,7 +970,7 @@ async function openRepaired(bytes, name, why) {
 // opens and shows, but its structure is too broken to write back: rebuild it underneath, same pages
 async function repairForSaving(src, name) {
   try {
-    const { repairPdf } = await import('./repair.js?v=1.0.0');
+    const { repairPdf } = await import('./repair.js?v=1.1.0');
     const r = await repairPdf(src.bytes);
     if (r.how !== 'qpdf' || r.pages !== src.count) throw new Error('not the same pages');
     await replaceSourceBytes(src, r.bytes); src.encrypted = false; src.repaired = r;
@@ -995,12 +996,12 @@ export async function insertFiles(files, at, fresh) {
         const mine = []; for (let i = 0; i < src.count; i++) mine.push(newEntry(src.id, i));
         entries.push(...mine);
         // saved here before with ISIR balloons? they come back as live balloons
-        try { const IsirData = await import('./isirdata.js?v=1.0.0'); const data = await IsirData.readData(bytes); const nb = data ? IsirData.restore(src, mine, data) : 0; if (nb) setTimeout(() => toast(`${nb} ISIR balloon${nb > 1 ? 's' : ''} from the last save ${nb > 1 ? 'are' : 'is'} back, with ${nb > 1 ? 'their' : 'its'} specs and measured values (Comment → Balloon / ISIR).`), 700); } catch (err) { console.warn(err); }
+        try { const IsirData = await import('./isirdata.js?v=1.1.0'); const data = await IsirData.readData(bytes); const nb = data ? IsirData.restore(src, mine, data) : 0; if (nb) setTimeout(() => toast(`${nb} ISIR balloon${nb > 1 ? 's' : ''} from the last save ${nb > 1 ? 'are' : 'is'} back, with ${nb > 1 ? 'their' : 'its'} specs and measured values (Comment → Balloon / ISIR).`), 700); } catch (err) { console.warn(err); }
         // saved here with its scans' pictures as taken? those pages come back as scanned pages (their look can change)
-        try { const Scan = await import('./scan.js?v=1.0.0'); const ns = await Scan.restoreLooks(bytes, mine); if (ns) setTimeout(() => toast(`${ns === mine.length ? (ns === 1 ? 'The scanned page' : `All ${ns} scanned pages`) : `${ns} scanned page${ns > 1 ? 's' : ''}`} can still be adjusted – Pages → Adjust scan.`), 700); } catch (err) { console.warn(err); }
+        try { const Scan = await import('./scan.js?v=1.1.0'); const ns = await Scan.restoreLooks(bytes, mine); if (ns) setTimeout(() => toast(`${ns === mine.length ? (ns === 1 ? 'The scanned page' : `All ${ns} scanned pages`) : `${ns} scanned page${ns > 1 ? 's' : ''}`} can still be adjusted – Pages → Adjust scan.`), 700); } catch (err) { console.warn(err); }
         if (fresh) Recent.remember(bytes, f.name, src.count, src.pdf); // the start screen's Recent list (this device only)
         // digitally signed? check its signatures (in the background) and say so
-        import('./sign.js?v=1.0.0').then(m => m.checkSource(src)).then(list => {
+        import('./sign.js?v=1.1.0').then(m => m.checkSource(src)).then(list => {
           if (!list?.length) return;
           const good = list.filter(r => r.intact && r.valid).length;
           setTimeout(() => toast(good === list.length ? `“${f.name}” is digitally signed (${list.length === 1 ? 'by ' + (list[0].name || 'someone') : list.length + ' signatures'}) – unchanged since signing. Fill & Sign → Check signatures for details.` : `“${f.name}”: ${list.length - good} of ${list.length} signature${list.length > 1 ? 's are' : ' is'} BROKEN – the file was changed after signing. Fill & Sign → Check signatures.`, good !== list.length), 900);
@@ -1105,124 +1106,7 @@ function initDrop() {
   window.addEventListener('drop', (e) => { e.preventDefault(); depth = 0; document.body.classList.remove('dragover'); const f = [...(e.dataTransfer?.files || [])]; if (f.length) openFiles(f); });
 }
 
-// ---------- command palette & keyboard shortcuts ----------
-let cmdItems = [], cmdIdx = 0;
-function buildCmdItems() {
-  const out = [];
-  if (S.pages.length) {
-    for (const tab of TABS) {
-      for (const [t, label, ic] of tab.tools) {
-        if (t === '-') continue;
-        const isAct = t.startsWith('@');
-        out.push({
-          id: tab.id + ':' + t,
-          label,
-          sub: tab.label + (isAct ? ' action' : ' tool'),
-          tag: tab.label,
-          ic,
-          kw: `${label} ${tab.label} ${t.replace('@', '')}`.toLowerCase(),
-          run: () => {
-            noteTool(t);
-            if (tab.id !== curTab) setTab(tab.id, true);
-            isAct ? Panels.action(t.slice(1)) : setTool(t);
-          },
-        });
-      }
-    }
-    out.push(
-      { id: 'act:save', label: 'Save PDF', sub: 'Download or save back to file', tag: 'Ctrl+S', ic: 'save', kw: 'save download export pdf', run: () => { Panels.commitInline?.(); Panels.openSave(); } },
-      { id: 'act:rename', label: 'Rename file', sub: S.fileName || 'Document', tag: 'File', ic: 'edit', kw: 'rename filename title', run: () => renameDoc() },
-      { id: 'act:undo', label: 'Undo', sub: 'Revert last change', tag: 'Ctrl+Z', ic: 'undo', kw: 'undo revert back', run: () => doUndo() },
-      { id: 'act:redo', label: 'Redo', sub: 'Reapply undone change', tag: 'Ctrl+Shift+Z', ic: 'redo', kw: 'redo forward', run: () => doRedo() },
-      { id: 'act:home', label: 'Back to start screen', sub: 'Close current document', tag: 'File', ic: 'close', kw: 'close home start exit', run: () => goHome() },
-    );
-  } else {
-    for (const [id, label, sub, ic] of TILES) {
-      out.push({ id: 'tile:' + id, label, sub, tag: 'Start', ic, kw: `${label} ${sub} ${id}`.toLowerCase(), run: () => window.__launchTile?.(id) });
-    }
-  }
-  out.push(
-    { id: 'act:open', label: 'Open file…', sub: 'PDF, Word (.docx), Excel (.xlsx), CSV or images', tag: 'Ctrl+O', ic: 'open', kw: 'open file load pdf word excel image', run: () => openPicker() },
-    { id: 'act:theme', label: Theme.current() === 'light' ? 'Switch to Dark mode' : 'Switch to Light mode', sub: 'Change app appearance immediately', tag: 'Theme', ic: Theme.current() === 'light' ? 'moon' : 'sun', kw: 'theme dark light mode appearance', run: () => Theme.toggle() },
-    { id: 'act:shortcuts', label: 'Keyboard shortcuts', sub: 'View all keyboard shortcuts', tag: '?', ic: 'kbd', kw: 'keyboard shortcuts help keys hotkeys', run: () => openShortcuts() },
-  );
-  return out;
-}
-function renderCmdList() {
-  const q = ($('#cmdInput')?.value || '').trim().toLowerCase();
-  const terms = q ? q.split(/\s+/).filter(Boolean) : [];
-  const all = buildCmdItems();
-  cmdItems = terms.length ? all.filter(it => terms.every(t => it.kw.includes(t))) : all;
-  if (cmdIdx >= cmdItems.length) cmdIdx = 0;
-  const list = $('#cmdList');
-  if (!cmdItems.length) { list.replaceChildren(el('div', { class: 'cmd-empty', text: `No tools matching “${q}”.` })); return; }
-  list.replaceChildren(...cmdItems.map((it, idx) => {
-    const b = el('button', {
-      type: 'button',
-      class: 'cmd-item' + (idx === cmdIdx ? ' on' : ''),
-      role: 'option',
-      'aria-selected': String(idx === cmdIdx),
-      html: `${icon(it.ic)}<span class="cmd-t">${it.label}<span class="cmd-sub">${it.sub}</span></span><span class="cmd-tag">${it.tag}</span>`,
-      onclick: () => { closeCmdPalette(); it.run(); },
-    });
-    b.addEventListener('pointerenter', () => { cmdIdx = idx; markCmdActive(); });
-    return b;
-  }));
-}
-function markCmdActive() {
-  const list = $('#cmdList'); if (!list) return;
-  [...list.children].forEach((n, i) => {
-    const on = i === cmdIdx;
-    n.classList.toggle('on', on);
-    n.setAttribute('aria-selected', String(on));
-    if (on) n.scrollIntoView({ block: 'nearest' });
-  });
-}
-export function openCmdPalette() {
-  const pal = $('#cmdPal'); if (!pal) return;
-  Panels.commitInline?.();
-  pal.hidden = false;
-  const inp = $('#cmdInput'); inp.value = ''; cmdIdx = 0;
-  renderCmdList();
-  requestAnimationFrame(() => inp.focus({ preventScroll: true }));
-}
-export function closeCmdPalette() {
-  const pal = $('#cmdPal'); if (!pal || pal.hidden) return;
-  pal.hidden = true;
-}
-function initCmdPalette() {
-  const pal = $('#cmdPal'), inp = $('#cmdInput'); if (!pal || !inp) return;
-  $('#cmdClose').onclick = () => closeCmdPalette();
-  pal.addEventListener('click', (e) => { if (e.target === pal) closeCmdPalette(); });
-  inp.addEventListener('input', () => { cmdIdx = 0; renderCmdList(); });
-  inp.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { e.preventDefault(); closeCmdPalette(); return; }
-    if (e.key === 'ArrowDown') { e.preventDefault(); if (cmdItems.length) { cmdIdx = (cmdIdx + 1) % cmdItems.length; markCmdActive(); } return; }
-    if (e.key === 'ArrowUp') { e.preventDefault(); if (cmdItems.length) { cmdIdx = (cmdIdx - 1 + cmdItems.length) % cmdItems.length; markCmdActive(); } return; }
-    if (e.key === 'Enter') { e.preventDefault(); const pick = cmdItems[cmdIdx]; if (pick) { closeCmdPalette(); pick.run(); } }
-  });
-}
-export function openShortcuts() {
-  const isMac = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent), m = isMac ? '⌘' : 'Ctrl';
-  const rows = [
-    ['Quick command & tool search', `${m} + K`],
-    ['Open PDF / Word / Excel / image', `${m} + O`],
-    ['Save PDF', `${m} + S`],
-    ['Search text in PDF', `${m} + F`],
-    ['Undo / Redo', `${m} + Z / ${m} + Shift + Z`],
-    ['Duplicate selected item', `${m} + D`],
-    ['Delete selected item', 'Delete / Backspace'],
-    ['Nudge selected item (1 pt / 10 pt)', 'Arrows / Shift + Arrows'],
-    ['Zoom in / out / Fit width', `${m} + + / - / 0`],
-    ['Previous / Next page', 'PageUp / PageDown'],
-    ['Close panel or cancel tool', 'Esc'],
-    ['Show keyboard shortcuts', '?'],
-  ];
-  const grid = el('div', { class: 'kbd-grid' });
-  for (const [desc, keys] of rows) grid.append(el('span', { class: 'kbd-desc', text: desc }), el('kbd', { text: keys }));
-  modal('Keyboard shortcuts', grid, [{ label: 'Close', primary: true, value: null }], { role: 'dialog' });
-}
-
+// ---------- keyboard shortcuts ----------
 function doUndo() { if (undo()) { select(null, null); toast('Undone'); } }
 function doRedo() { if (redo()) { select(null, null); toast('Redone'); } }
 function initKeys() {
@@ -1231,10 +1115,10 @@ function initKeys() {
     // Ctrl+Z, Delete or the arrow keys
     const ae = document.activeElement, typing = (ae?.tagName === 'INPUT' && !/^(color|range|checkbox|radio|button|submit|reset|file|image)$/.test(ae.type)) || /^(TEXTAREA|SELECT)$/.test(ae?.tagName) || ae?.isContentEditable;
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#cmdPal')?.hidden ? openCmdPalette() : closeCmdPalette(); return; }
-    if (!$('#cmdPal')?.hidden) return;
+    if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); cmdUI?.isOpen() ? cmdUI.closePalette() : cmdUI?.openPalette(); return; }
+    if (cmdUI?.isOpen()) return;
     if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); openPicker(); return; }
-    if (!typing && e.key === '?' && !mod && !e.altKey) { e.preventDefault(); openShortcuts(); return; }
+    if (!typing && e.key === '?' && !mod && !e.altKey) { e.preventDefault(); cmdUI?.openShortcuts(); return; }
     if (!S.pages.length) return;
     if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); Panels.commitInline?.(); Panels.quickSave(); return; }
     if (mod && e.key.toLowerCase() === 'f') { e.preventDefault(); Panels.action('search'); return; }
@@ -1250,7 +1134,7 @@ function initKeys() {
     if (V.selected && e.key.startsWith('Arrow')) {
       e.preventDefault();
       const d = e.shiftKey ? 10 : 1, m = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, d], ArrowDown: [0, -d] }[e.key];
-      import('./objects.js?v=1.0.0').then(({ translateObj }) => mutateSel(o => translateObj(o, m[0], m[1]), 'arrow'));
+      import('./objects.js?v=1.1.0').then(({ translateObj }) => mutateSel(o => translateObj(o, m[0], m[1]), 'arrow'));
       return;
     }
     if (e.key === 'PageDown') { scrollToPage(Math.min(S.pages.length - 1, V.current + 1)); }
