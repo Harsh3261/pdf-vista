@@ -1,4 +1,4 @@
-@import url('fonts.css?v=1.4.7');
+@import url('fonts.css?v=1.4.8');
 :root {
   /* PDF Vista — Obsidian Carbon & Burnished Copper (Dark; every text ≥ 4.5:1) */
   --bg: #0d0d10; --panel: #141418; --raised: #1c1c22; --raised2: #25252d; --line: #282832; --line2: #393947;
@@ -78,7 +78,7 @@ button { cursor: pointer; }
 .page { position: relative; background: #fff; box-shadow: var(--page-shadow); flex: none; touch-action: pan-x pan-y; contain: layout style; }
 .page.drawing, .page.drawing * { touch-action: none; }
 .pcanvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.ovl { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; touch-action: none; } /* browsers read touch-action from the <svg>, not its shapes: a touch that lands on an item is never a pan; bare page/photo touches don't hit the svg and still scroll */
+.ovl { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; touch-action: none; z-index: 4; } /* browsers read touch-action from the <svg>, not its shapes: a touch that lands on an item is never a pan; bare page/photo touches don't hit the svg and still scroll */
 .ovl .obj { pointer-events: none; }
 .ovl .hit { pointer-events: all; cursor: move; touch-action: none; }
 .page.drawing .ovl .hit { pointer-events: none; }
@@ -98,7 +98,7 @@ button { cursor: pointer; }
 .ff-row .ff-show { flex: none; }
 .ovl .hit-cur { fill: rgba(255, 120, 0, .55); mix-blend-mode: multiply; }
 .pnum { position: absolute; right: -2px; bottom: -22px; font: 11px var(--mono); color: var(--dim); }
-.forms { position: absolute; inset: 0; pointer-events: none; }
+.forms { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
 .forms.off .fw { pointer-events: none !important; }
 .fw { position: absolute; pointer-events: auto; }
 .fw.ro { pointer-events: none; }
@@ -111,9 +111,10 @@ textarea.fw-in { padding: 2px; }
 .fw-sel { width: 100%; height: 100%; opacity: 0; border: 0; }
 .fw-sel:focus { opacity: 1; background: #fffbe8; color: #000; }
 .fw-sig { width: 100%; height: 100%; border: 1.5px dashed #4d6bff; background: rgba(77, 107, 255, .1); color: #2f4de0; font: 600 11px var(--ui); }
-.tboxes { position: absolute; inset: 0; pointer-events: none; }
-.sel-text { position: absolute; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; overflow: hidden; }
+.tboxes { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.sel-text { position: absolute; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; overflow: hidden; z-index: 2; }
 .sel-text.on { pointer-events: auto; user-select: text; -webkit-user-select: text; cursor: text; }
+.sel-text.on ~ .forms.hand { z-index: 5; }
 .sel-text span { position: absolute; color: transparent; white-space: pre; overflow: hidden; transform-origin: 0 0; }
 .sel-text ::selection { background: rgba(var(--accent-rgb), .32); color: transparent; }
 .tbox { position: absolute; pointer-events: auto; border: 1px dashed rgba(var(--accent-rgb), .8); background: rgba(var(--accent-rgb), .06); cursor: text; border-radius: 2px; }
