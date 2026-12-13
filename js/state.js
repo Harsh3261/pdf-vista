@@ -1,5 +1,5 @@
 // Document model, history (undo/redo) and per-page metadata (sizes, text runs, existing annotations).
-import { pdfjsLib, PDFJS_OPTS, uid, PL } from './lib.js?v=1.3.6';
+import { pdfjsLib, PDFJS_OPTS, uid, PL } from './lib.js?v=1.3.7';
 
 export const FAMILIES = {
   sans: { label: 'Arimo (Arial / Helvetica widths)', group: 'sans', css: 'Arimo', std: ['Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'], ttf: ['LiberationSans-Regular', 'LiberationSans-Bold', 'LiberationSans-Italic', 'LiberationSans-BoldItalic'] },
@@ -383,7 +383,7 @@ export function linesFromContent(tc) {
       const tr = r.str.trim(), isMark = MARK_RE.test(tr);
       const dyS = L ? (r.y - L.y) / L.size : 0;
       const small = L && (isMark ? (r.size < L.size * 0.95 && r.size >= L.size * 0.2) : (r.size < L.size * 0.86 && r.size > L.size * 0.4));
-      const scr = L && L.angle === 0 && r.angle === 0 && small && (!L.eol || isMark) && tr && (dyS > (isMark ? 0.05 : 0.12) && dyS < (isMark ? 0.88 : 0.6) ? 'sup' : dyS < -0.06 && dyS > -0.35 ? 'sub' : null);
+      const scr = L && L.angle === 0 && r.angle === 0 && small && (!L.eol || isMark) && tr && (dyS > (isMark ? -0.08 : 0.12) && dyS < (isMark ? 0.88 : 0.6) ? 'sup' : dyS < -0.06 && dyS > -0.35 ? 'sub' : null);
       if (scr) {
         const gap = r.x - (L.x + L.w);
         if (gap > -L.size * 0.35 && gap < L.size * (isMark ? 0.85 : 0.6)) {
@@ -407,7 +407,7 @@ export function linesFromContent(tc) {
       // just before becomes this line's superscript instead of a line of its own
       const lTr = L ? L.str.trim() : '', lMark = L && MARK_RE.test(lTr);
       if (L && L.items.length === 1 && L.angle === 0 && r.angle === 0 && L.size < r.size * (lMark ? 0.95 : 0.86) && L.size >= r.size * (lMark ? 0.2 : 0.4) && !L.scripts && lTr.length <= 3 && tr.length >= 2) { // (a mark – ®, TM, 1 – before a word; not a tolerance next to an asterisk)
-        const dy = (L.y - r.y) / r.size, k = dy > (lMark ? 0.05 : 0.12) && dy < (lMark ? 0.88 : 0.6) ? 'sup' : dy < -0.06 && dy > -0.35 ? 'sub' : null;
+        const dy = (L.y - r.y) / r.size, k = dy > (lMark ? -0.08 : 0.12) && dy < (lMark ? 0.88 : 0.6) ? 'sup' : dy < -0.06 && dy > -0.35 ? 'sub' : null;
         const after = L.x - (r.x + r.w), before = r.x - (L.x + L.w);
         if (k && (after > -r.size * 0.35 && after < r.size * (lMark ? 0.85 : 0.6) || before > -r.size * 0.35 && before < r.size * 0.35)) {
           const m = { ...L.items[0], size: L.size, [k]: true }, own = { str: r.str, x: r.x, w: r.w, fontName: r.fontName, size: r.size };
