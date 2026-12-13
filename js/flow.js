@@ -12,8 +12,8 @@
 //   or into the footer, is marked red. On screen a moved block is shown as the page's own picture of it, moved; when
 //   saved, the page's own drawing operators and letters are moved (exactly: nothing is redrawn).
 // Everything here is recomputed from the page as it is (no hidden state but the amounts already applied: flowDy).
-import { S, ASC, lineH, lookOf, isInert, layoutLines, layoutRich, textLines, pageMeta, effView, srcById } from './state.js?v=1.5.3';
-import { padRect, uid, PL } from './lib.js?v=1.5.3';
+import { S, ASC, lineH, lookOf, isInert, layoutLines, layoutRich, textLines, pageMeta, effView, srcById } from './state.js?v=1.5.4';
+import { padRect, uid, PL } from './lib.js?v=1.5.4';
 
 export const hooks = {}; // lineObject(pv, L) → { o } (panels.js), redraw(key), toast(msg, err)
 const ctxs = new Map(), ready = new Map(); // page key → Promise<context> / the context once known
@@ -68,15 +68,18 @@ export function pageCtx(entry) {
     for (const L of lines) { const cx = (L.rect[0] + L.rect[2]) / 2, cy = (L.rect[1] + L.rect[3]) / 2; const k = blocks.findIndex(b => cx > b[0] && cx < b[2] && cy > b[1] && cy < b[3]); if (k >= 0) inBlock.set(L.id, k); }
     const bottom = v ? v[1] : 0, h = v ? v[3] - v[1] : 792;
     // the footer zone: the lowest 7 % of the page (page numbers, revision lines) is never pushed;
-    // also include isolated small footer blocks (<= 8.5 pt, > 36 pt gap above) within the bottom 11 %
+    // also include isolated footer blocks (small text <= 8.5 pt or standalone running footers/page numbers)
+    // within the bottom 14 % separated by a clear gap (> 20 pt) from body text above
     let floor = bottom + h * 0.07;
-    const lowBand = bottom + h * 0.11;
-    const sortedY = [...lines].filter(L => !L.ocr && L.rect[1] < lowBand + 60).sort((a, b) => a.rect[1] - b.rect[1]);
+    const lowBand = bottom + h * 0.14;
+    const sortedY = [...lines].filter(L => !L.ocr && L.rect[1] < lowBand + 80).sort((a, b) => a.rect[1] - b.rect[1]);
     for (let i = 0; i < sortedY.length; i++) {
       const L = sortedY[i];
-      if (L.rect[3] > lowBand || L.size > 8.5) continue;
+      if (L.rect[3] > lowBand) continue;
+      const isFooterLike = L.size <= 8.5 || (L.rect[3] < bottom + h * 0.115 && (L.str.trim().length <= 32 || /\d+\s*$/.test(L.str.trim())));
+      if (!isFooterLike) continue;
       const above = sortedY.find(M => M.rect[1] > L.rect[3] + 2);
-      if (!above || above.rect[1] - L.rect[3] > 36) floor = Math.max(floor, L.rect[3] + 1);
+      if (!above || above.rect[1] - L.rect[3] > 20) floor = Math.max(floor, L.rect[3] + 2);
     }
     // the header zone: the top 8 % (running titles, document numbers) – what continues from the page before goes under it
     const ceil = (v ? v[3] : 792) - h * 0.08;
@@ -87,7 +90,7 @@ export function pageCtx(entry) {
 }
 // every drawing on the page as a box: painted paths (rules, boxes, shapes), pictures, embedded drawings (forms)
 export async function graphics(page) {
-  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.5.3');
+  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.5.4');
   const ol = await page.getOperatorList(), out = [];
   let m = [1, 0, 0, 1, 0, 0]; const st = [];
   const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
@@ -617,13 +620,26 @@ async function pullBackSavedCarry(e, next, ctx, P) {
   if (!meta?.length) return false;
   const rec = meta.find(m => m.from === e.idx && m.to === next.idx && !m._pulled);
   if (!rec || !rec.items?.length) return false;
-  // Use P.owned and P.lineDy so we measure below the NEW shrunk text, never below the old covered lines
+  // Compute post-shrink footer floor (excluding P.owned covered lines that may have masked the gap above the footer before shrinking)
+  let effFloor = ctx.floor;
+  const remaining = ctx.lines.filter(L => !L.ocr && !P.owned.has(L.id)).map(L => {
+    const dy = P.lineDy.get(L.id) || 0;
+    return { y0: L.rect[1] + dy, y1: L.rect[3] + dy, size: L.size, str: L.str };
+  }).sort((a, b) => a.y0 - b.y0);
+  const lowCut = ctx.floor + (ctx.ceil - ctx.floor) * 0.14;
+  for (const L of remaining) {
+    if (L.y1 > lowCut) continue;
+    if (L.size > 8.5 && L.str.trim().length > 32) continue;
+    const above = remaining.find(M => M.y0 > L.y1 + 2);
+    if (!above || above.y0 - L.y1 > 20) effFloor = Math.max(effFloor, L.y1 + 2);
+  }
+  // Measure strictly below body lines ABOVE effFloor (never below the footer!)
   const activeBottoms = [
-    ...e.objs.filter(o => o.type === 'textedit' && !o.gone && !o.pulledBack && !o.pulledCover && (o.text || '').trim()).map(o => o.rect[1]),
-    ...ctx.lines.filter(L => L.rect[1] >= ctx.floor - 0.5 && !P.owned.has(L.id)).map(L => L.rect[1] + (P.lineDy.get(L.id) || 0)),
+    ...e.objs.filter(o => o.type === 'textedit' && !o.gone && !o.pulledBack && !o.pulledCover && (o.text || '').trim() && o.rect[1] >= effFloor - 1).map(o => o.rect[1]),
+    ...remaining.filter(L => L.y0 >= effFloor - 0.5).map(L => L.y0),
   ];
   const startY = (activeBottoms.length ? Math.min(...activeBottoms) : ctx.ceil) - 6;
-  const availH = Math.max(0, startY - ctx.floor);
+  const availH = Math.max(0, startY - effFloor);
   if (availH < 12) return false;
   let curY = startY;
   const pulledItems = [];
@@ -631,7 +647,7 @@ async function pullBackSavedCarry(e, next, ctx, P) {
   for (const it of rec.items) {
     const ih = Math.max(8, it.rect[3] - it.rect[1]);
     const gap = prevTop != null ? Math.max(0, prevTop - it.rect[3]) : 0;
-    if (curY - gap - ih < ctx.floor + 2) break; // strictly above footer zone
+    if (curY - gap - ih < effFloor + 2) break; // strictly above footer zone
     curY -= gap;
     const nr = [it.rect[0], curY - ih, it.rect[2], curY];
     pulledItems.push({ ...it, rect: nr });
