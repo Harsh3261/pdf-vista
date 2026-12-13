@@ -1,12 +1,12 @@
 // Pointer interaction for every tool: create, select, move, resize.
-import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.5.1';
-import { S, checkpoint, emit, textLines, charOffsets, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.5.1';
+import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.5.2';
+import { S, checkpoint, emit, textLines, charOffsets, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.5.2';
 const RC = () => P.report?.color || '#ffd400';
 const inkOn = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.55 ? '#111111' : '#ffffff'; };
-import { V, viewFor, redraw } from './viewer.js?v=1.5.1';
-import { objBBox, translateObj, resizeObj, fitText, stampTextWidth, RESIZABLE } from './objects.js?v=1.5.1';
-import * as SH from './shapes.js?v=1.5.1';
-import * as Measure from './measure.js?v=1.5.1';
+import { V, viewFor, redraw } from './viewer.js?v=1.5.2';
+import { objBBox, translateObj, resizeObj, fitText, stampTextWidth, RESIZABLE } from './objects.js?v=1.5.2';
+import * as SH from './shapes.js?v=1.5.2';
+import * as Measure from './measure.js?v=1.5.2';
 
 export const DEFAULTS = {
   highlight: { color: '#ffd84d', opacity: 0.45 }, underline: { color: '#1f6bff', opacity: 1 }, strike: { color: '#e5383b', opacity: 1 },
@@ -43,6 +43,19 @@ export function select(key, id, opts = {}) {
   if (V.selPage) redraw(V.selPage);
   else if (key && key !== prev) redraw(key);
   H.select?.(V.selected ? findObj(V.selPage, V.selected) : null, V.selPage);
+}
+export function selectAllOnPage(key) {
+  const e = entryOf(key); if (!e) return 0;
+  const ids = e.objs.filter(o => !o.base && !o.carried).map(o => o.id);
+  if (!ids.length) return 0;
+  const prev = V.selPage;
+  V.selIds = new Set(ids);
+  V.selected = ids.at(-1);
+  V.selPage = key;
+  if (prev && prev !== key) redraw(prev);
+  redraw(key);
+  H.select?.(findObj(key, V.selected), key);
+  return ids.length;
 }
 export function deleteSelected() {
   const ids = V.selIds?.size ? V.selIds : (V.selected ? new Set([V.selected]) : null);
@@ -173,7 +186,7 @@ function onDown(e, pv) {
       // and pull the focus (and the keyboard) away from the typing area
       if (e.pointerType === 'touch') e.preventDefault();
       const id = hit.dataset.id;
-      if (e.shiftKey) {
+      if (e.shiftKey || V.multiSelect) {
         select(pv.key, id, { toggle: true });
         return;
       }
@@ -465,7 +478,7 @@ async function sigFieldAt(pv, x, y) {
   const inside = (r) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
   const f = pv.entry.objs.find(o => o.type === 'field' && o.sub === 'sig' && inside(o.rect));
   if (f) return f.rect;
-  const { pageAnnots } = await import('./state.js?v=1.5.1');
+  const { pageAnnots } = await import('./state.js?v=1.5.2');
   const a = (await pageAnnots(pv.entry)).find(a => a.fieldType === 'Sig' && inside(a.rect));
   return a ? a.rect : null;
 }
