@@ -1,9 +1,9 @@
 // Page views: layout, lazy rendering, overlays (objects, search hits, selection, form widgets, text-edit boxes), zoom.
-import { pdfjsLib, svgEl, el, clamp, debounce, frame, isIOS, isTouch, freeCanvas, isPhotoPage, accentColor } from './lib.js?v=1.3.4';
-import { drawMarks } from './marks.js?v=1.3.4';
-import * as IsirData from './isirdata.js?v=1.3.4';
-import { S, pageMeta, viewport, pageAnnots, textLines, ocrLines, srcById, effRot } from './state.js?v=1.3.4';
-import { drawObj, drawCovers, ensureDefs, objBBox, RESIZABLE, setHitPad, setPageBox, setSelectedId } from './objects.js?v=1.3.4';
+import { pdfjsLib, svgEl, el, clamp, debounce, frame, isIOS, isTouch, freeCanvas, isPhotoPage, accentColor } from './lib.js?v=1.3.5';
+import { drawMarks } from './marks.js?v=1.3.5';
+import * as IsirData from './isirdata.js?v=1.3.5';
+import { S, pageMeta, viewport, pageAnnots, textLines, ocrLines, srcById, effRot } from './state.js?v=1.3.5';
+import { drawObj, drawCovers, ensureDefs, objBBox, RESIZABLE, setHitPad, setPageBox, setSelectedId } from './objects.js?v=1.3.5';
 const COARSE = window.matchMedia('(pointer:coarse)').matches;
 
 export const V = {
@@ -237,7 +237,7 @@ class PageView {
     if (!this.vp) return;
     const interactive = ['hand', 'select', 'fill'].includes(V.tool);
     this.forms.classList.toggle('off', !interactive);
-    this.forms.classList.toggle('hand', V.tool === 'hand'); // links follow only with Pan (other tools work over them)
+    this.forms.classList.toggle('hand', V.tool === 'hand' || V.tool === 'select'); // links follow in Pan and Select modes (drawing tools work over them)
     const annots = this.entry.src ? await pageAnnots(this.entry) : [];
     if (gen !== this._formsGen || !this.vp) return;
     const src = this.entry.src;
@@ -247,7 +247,7 @@ class PageView {
     const foreign = annots.filter(a => !a.hasAppearance && !a.hidden && !a.noView && ['Text', 'Square', 'Circle'].includes(a.subtype) && a.rect);
     if (foreign.length || this.foreign?.length) { this.foreign = foreign; this.drawOverlay(); }
     this.forms.classList.toggle('off', !['hand', 'select', 'fill'].includes(V.tool));
-    this.forms.classList.toggle('hand', V.tool === 'hand');
+    this.forms.classList.toggle('hand', V.tool === 'hand' || V.tool === 'select');
     for (const a of annots) {
       if (a.subtype === 'Link' && !a.hidden && (a.url || a.unsafeUrl || a.dest != null || a.action)) {
         const [x1, y1, x2, y2] = this.vpRect(a.rect), url = a.url || a.unsafeUrl;
