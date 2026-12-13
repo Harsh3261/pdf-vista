@@ -1,7 +1,7 @@
 // Quick Command Palette (Ctrl/⌘+K) and Keyboard Shortcuts modal (?) for PDF Vista.
-import { $, el } from './lib.js?v=1.5.1';
-import { icon } from './icons.js?v=1.5.1';
-import { modal } from './ui.js?v=1.5.1';
+import { $, el } from './lib.js?v=1.5.2';
+import { icon } from './icons.js?v=1.5.2';
+import { modal } from './ui.js?v=1.5.2';
 
 const SYNONYMS = {
   '@ocr': 'searchable scan text reader tesseract',
@@ -139,9 +139,11 @@ export function initCommandUI(ctx) {
       ['Open PDF / Word / Excel / image', `${m} + O`],
       ['Save PDF', `${m} + S`],
       ['Search text in PDF', `${m} + F`],
+      ['Find & replace across PDF', `${m} + H`],
       ['Undo / Redo', `${m} + Z / ${m} + Shift + Z`],
       ['Copy / Paste item across pages', `${m} + C / ${m} + V`],
       ['Paste screenshot / image from clipboard', `${m} + V`],
+      ['Multi-select annotations to align / move', 'Shift + Click'],
       ['Duplicate selected item', `${m} + D`],
       ['Delete selected item', 'Delete / Backspace'],
       ['Nudge selected item (1 pt / 10 pt)', 'Arrows / Shift + Arrows'],
