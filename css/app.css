@@ -1,4 +1,4 @@
-@import url('fonts.css?v=1.6.5');
+@import url('fonts.css?v=1.6.6');
 :root {
   /* PDF Vista — Obsidian Carbon & Burnished Copper (Dark; every text ≥ 4.5:1) */
   --bg: #0d0d10; --panel: #141418; --raised: #1c1c22; --raised2: #25252d; --line: #282832; --line2: #393947;
@@ -929,3 +929,5 @@ body.night-pages .page { filter: invert(.91) hue-rotate(180deg) contrast(.96); }
 .drop-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 40px; border-radius: 20px; border: 2px dashed var(--accent); background: var(--panel); color: var(--ink); box-shadow: 0 18px 48px rgba(0, 0, 0, .5); }
 .drop-card strong { font-size: 18px; }
 .drop-card span { font-size: 13px; color: var(--muted); }
+.desc-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.desc-tag { border-color: var(--tc) !important; color: var(--tc) !important; font-weight: 700; font-size: 11px; letter-spacing: .03em; padding: 4px 10px; border-radius: 999px; }
