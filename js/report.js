@@ -1,16 +1,16 @@
 // Photo Report: its own section. Flow: title → add photo → mark it → description under it → add page → make PDF.
-import { $, el, uid, rectFromAnchor, baseName, isTouch } from './lib.js?v=1.6.6';
-import * as Live from './livescan.js?v=1.6.6';
+import { $, el, uid, rectFromAnchor, baseName, isTouch } from './lib.js?v=1.6.7';
+import * as Live from './livescan.js?v=1.6.7';
 // Camera: the live camera, with a check after each photo (Retake / Keep & take another / Done)
 const camera = () => { if (Live.liveSupported()) Live.openLive({ photo: true }); else $('#fileReport').click(); };
-import { S, emit, checkpoint, textBoxSize } from './state.js?v=1.6.6';
-import { V, viewFor, scrollToPage } from './viewer.js?v=1.6.6';
-import { reflowPage } from './objects.js?v=1.6.6';
-import { P, saveProps } from './tools.js?v=1.6.6';
-import { icon } from './icons.js?v=1.6.6';
-import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.6.6';
-import { fileToAsset, startDoc, showEmpty, setTool, updateChrome } from './app.js?v=1.6.6';
-import { openSave, commitInline, descFollow } from './panels.js?v=1.6.6';
+import { S, emit, checkpoint, textBoxSize } from './state.js?v=1.6.7';
+import { V, viewFor, scrollToPage } from './viewer.js?v=1.6.7';
+import { reflowPage } from './objects.js?v=1.6.7';
+import { P, saveProps } from './tools.js?v=1.6.7';
+import { icon } from './icons.js?v=1.6.7';
+import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.6.7';
+import { fileToAsset, startDoc, showEmpty, setTool, updateChrome } from './app.js?v=1.6.7';
+import { openSave, commitInline, descFollow } from './panels.js?v=1.6.7';
 
 const PAGE = [612, 792]; // Letter
 const M = 36;
@@ -64,10 +64,34 @@ function twoPhotoPage(a, b) {
   });
   return { key: uid('p'), src: null, idx: 0, rot: 0, crop: null, blank: { w: pw, h: ph }, report: 'photo', objs };
 }
+const SBS_GAP = 16;
+function sideBySidePage(a, b, prevDesc) {
+  const [pw, ph] = PAGE, colW = (pw - 2 * M - SBS_GAP) / 2, maxH = Math.round(ph * 0.54), top = ph - M - 8;
+  const objs = [];
+  const slots = [a, b];
+  slots.forEach((as, idx) => {
+    if (!as) return;
+    const colX = M + idx * (colW + SBS_GAP);
+    const k = Math.min(colW / as.w, maxH / as.h);
+    const iw = as.w * k, ih = as.h * k;
+    const ix = colX + (colW - iw) / 2;
+    const iy = top - maxH + (maxH - ih) / 2;
+    objs.push({ id: uid(), type: 'image', asset: as.id, rot: 0, rect: [ix, iy, ix + iw, iy + ih], base: true, sbsSlot: idx });
+    const dOpts = { size: 11, align: 'center', wrapW: colW, keepEmpty: true, placeholder: idx === 0 ? 'Tap to describe left photo (e.g. Good)' : 'Tap to describe right photo (e.g. Bad)', description: true };
+    if (idx === 0 && prevDesc?.text) { dOpts.text = prevDesc.text; if (prevDesc.spans?.length) dOpts.spans = prevDesc.spans; }
+    objs.push(textObj(colX, top - maxH - 14, dOpts));
+  });
+  return { key: uid('p'), src: null, idx: 0, rot: 0, crop: null, blank: { w: pw, h: ph }, report: 'photo', sideBySide: true, objs };
+}
 function makePhotoPages(assets) {
   if (perPagePref !== 2) return assets.map(photoPage);
   const out = [];
   for (let i = 0; i < assets.length; i += 2) out.push(twoPhotoPage(assets[i], assets[i + 1]));
+  return out;
+}
+function makeSideBySidePages(assets) {
+  const out = [];
+  for (let i = 0; i < assets.length; i += 2) out.push(sideBySidePage(assets[i], assets[i + 1] || null));
   return out;
 }
 export function syncReportFooters() {
@@ -90,6 +114,7 @@ async function rotateReportPhoto() {
   const imgs = e.objs.filter(o => o.type === 'image' && o.base);
   if (!imgs.length) return;
   checkpoint();
+  const [pw, ph] = PAGE, colW = (pw - 2 * M - SBS_GAP) / 2;
   for (const bo of imgs) {
     const a = S.assets.get(bo.asset); if (!a) continue;
     const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = a.url; }).catch(() => null);
@@ -101,9 +126,19 @@ async function rotateReportPhoto() {
     if (!blob) continue;
     const na = await fileToAsset(new File([blob], 'photo.jpg', { type: 'image/jpeg' }), 3000);
     bo.asset = na.id;
-    const [x0, y0, x1, y1] = bo.rect, cx = (x0 + x1) / 2, top = y1, maxW = PAGE[0] - 2 * M, maxH = Math.max(y1 - y0, imgs.length > 1 ? 260 : Math.round(PAGE[1] * 0.62));
-    const k = Math.min(maxW / na.w, maxH / na.h), iw = na.w * k, ih = na.h * k;
-    bo.rect = [Math.max(M, Math.min(PAGE[0] - M - iw, cx - iw / 2)), top - ih, Math.max(M, Math.min(PAGE[0] - M - iw, cx - iw / 2)) + iw, top];
+    const [x0, y0, x1, y1] = bo.rect, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, top = y1;
+    if (e.sideBySide) {
+      const maxH = Math.round(ph * 0.54), k = Math.min(colW / na.w, maxH / na.h), iw = na.w * k, ih = na.h * k;
+      const slot = bo.sbsSlot ?? (cx < pw / 2 ? 0 : 1);
+      const colX = M + slot * (colW + SBS_GAP);
+      const ix = colX + (colW - iw) / 2, iy = Math.max(M + 60, cy - ih / 2);
+      bo.rect = [ix, iy, ix + iw, iy + ih];
+    } else {
+      const maxW = pw - 2 * M, maxH = Math.max(y1 - y0, imgs.length > 1 ? 260 : Math.round(ph * 0.62));
+      const k = Math.min(maxW / na.w, maxH / na.h), iw = na.w * k, ih = na.h * k;
+      const nx = Math.max(M, Math.min(pw - M - iw, cx - iw / 2));
+      bo.rect = [nx, top - ih, nx + iw, top];
+    }
   }
   emit('objs', e.key); S.dirty = true; updateChrome();
   toast('Rotated photo 90°.');
@@ -122,6 +157,15 @@ async function readPhotos(files) {
 
 // ---------- start screen: report title + "Add first photo" ----------
 let pendingTitle = '', pendingSummary = '';
+let pendingPickMode = 'normal'; // 'normal' | 'sidebyside' | 'pair'
+let pendingPairIdx = -1;
+let reopenOverviewAfterPick = false;
+function triggerPhotoPick(mode = 'normal', pairIdx = -1, fromOverview = false) {
+  pendingPickMode = mode;
+  pendingPairIdx = pairIdx;
+  reopenOverviewAfterPick = fromOverview;
+  $('#fileReport').click();
+}
 export function openReportStart() {
   openSheet('Photo Report', (b) => {
     b.append(el('p', { class: 'hint', text: 'Mark up photos, describe them, get one PDF.' }));
@@ -141,21 +185,31 @@ export function openReportStart() {
     b.append(
       el('div', { class: 'col' }, el('label', { text: 'Layout' }), laySeg),
       el('label', { class: 'check-row' }, fCb, el('span', { text: 'Add date, time & page number footer on photo pages' })),
-      el('div', { class: 'save-actions' }, el('button', { type: 'button', class: 'btn primary big wide', 'data-act': 'first-photo', html: icon('image') + '<span>Add first photo</span>', onclick: () => { pendingTitle = t.value; pendingSummary = sm.value; $('#fileReport').click(); } }),
+      el('div', { class: 'save-actions' }, el('button', { type: 'button', class: 'btn primary big wide', 'data-act': 'first-photo', html: icon('image') + '<span>Add first photo</span>', onclick: () => { pendingTitle = t.value; pendingSummary = sm.value; triggerPhotoPick('normal'); } }),
         el('button', { type: 'button', class: 'btn big wide', 'data-act': 'first-camera', html: icon('scan') + '<span>Take photos with the camera</span>', onclick: () => { pendingTitle = t.value; pendingSummary = sm.value; closeSheet(true); camera(); } })),
       el('p', { class: 'hint', text: 'On a phone you can take the photo now or pick it from your library.' }));
     setTimeout(() => t.focus({ preventScroll: true }), 0);
   }, { kind: 'report-start' });
 }
 export async function photosChosen(files) {
+  const mode = pendingPickMode, pairIdx = pendingPairIdx, reopenOv = reopenOverviewAfterPick;
+  pendingPickMode = 'normal'; pendingPairIdx = -1; reopenOverviewAfterPick = false;
   if (!files.length) return;
   const assets = await readPhotos(files);
   if (!assets.length) return;
-  if (S.report && S.pages.length) return appendPhotos(assets);
+  if (S.report && S.pages.length) {
+    if (mode === 'pair' && pairIdx >= 0 && pairIdx < S.pages.length) {
+      pairExistingPage(pairIdx, assets[0], assets.slice(1));
+    } else {
+      appendPhotos(assets, mode === 'sidebyside');
+    }
+    if (reopenOv) openPageList();
+    return;
+  }
   const title = pendingTitle.trim(), summary = pendingSummary.replace(/\r\n?/g, '\n').replace(/[ \t]+$/gm, '').replace(/^\n+|\s+$/g, ''); pendingTitle = ''; pendingSummary = '';
   startDoc((title ? title.replace(/[\\/:*?"<>|]+/g, '-') : 'Photo report') + '.pdf');
   S.report = true;
-  S.pages.push(titlePage(title, summary), ...makePhotoPages(assets));
+  S.pages.push(titlePage(title, summary), ...(mode === 'sidebyside' ? makeSideBySidePages(assets) : makePhotoPages(assets)));
   closeSheet(true);
   enterReportMode();
   showEmpty(false);
@@ -164,25 +218,48 @@ export async function photosChosen(files) {
   setTimeout(() => scrollToPage(1), 60);
   toast('Mark the photo with Callout, Circle, Arrow, Point or Text – then tap under it to write the description.');
 }
-function appendPhotos(assets) {
+function pairExistingPage(idx, secondAsset, extraAssets = []) {
+  const orig = S.pages[idx];
+  if (!orig || orig.report !== 'photo') return;
+  const baseImg = orig.objs.find(o => o.type === 'image' && o.base);
+  const firstAsset = baseImg && S.assets.get(baseImg.asset);
+  if (!firstAsset) return;
+  const prevDesc = orig.objs.find(o => o.description);
+  checkpoint();
+  const sbs = sideBySidePage(firstAsset, secondAsset, prevDesc);
+  S.pages.splice(idx, 1, sbs);
+  if (extraAssets.length) S.pages.splice(idx + 1, 0, ...makePhotoPages(extraAssets));
+  syncReportFooters();
+  S.dirty = true; updateChrome();
+  setTimeout(() => scrollToPage(idx), 60);
+  toast('Paired side-by-side on one page.');
+}
+function appendPhotos(assets, asSideBySide = false) {
   checkpoint();
   const at = S.pages.length;
-  const added = makePhotoPages(assets);
+  const added = asSideBySide ? makeSideBySidePages(assets) : makePhotoPages(assets);
   S.pages.push(...added);
   syncReportFooters();
+  S.dirty = true; updateChrome();
   setTimeout(() => scrollToPage(at), 60);
-  toast(`${added.length} page${added.length > 1 ? 's' : ''} added.`);
+  if (asSideBySide && assets.length === 1) {
+    toast('Left photo added — tap "+2nd" in Overview to add the right comparison photo.');
+  } else {
+    toast(asSideBySide ? `${added.length} side-by-side page${added.length > 1 ? 's' : ''} added.` : `${added.length} page${added.length > 1 ? 's' : ''} added.`);
+  }
 }
 
 // ---------- the section's single bottom bar ----------
-const BAR = [['@camera', 'Camera', 'scan'], ['@photo', 'Add photo', 'image'], ['callout', 'Callout', 'comment'], ['ellipse', 'Circle', 'ellipse'], ['rect', 'Box', 'rect'], ['arrow', 'Arrow', 'arrow'], ['marker', 'Point', 'marker'], ['text', 'Text', 'text'], ['measure', 'Measure', 'ruler'], ['@pdf', 'Make PDF', 'save']];
+const BAR = [['@camera', 'Camera', 'scan'], ['@photo', 'Add photo', 'image'], ['@sbs', 'Side-by-side', 'split'], ['@overview', 'Overview', 'grid'], ['callout', 'Callout', 'comment'], ['ellipse', 'Circle', 'ellipse'], ['rect', 'Box', 'rect'], ['arrow', 'Arrow', 'arrow'], ['marker', 'Point', 'marker'], ['text', 'Text', 'text'], ['measure', 'Measure', 'ruler'], ['@pdf', 'Make PDF', 'save']];
 export function buildReportBar() {
   const bar = $('#reportbar'); bar.innerHTML = '';
   for (const [t, label, ic] of BAR) {
     const b = el('button', { type: 'button', class: 'rb' + (t === '@pdf' ? ' primary' : ''), 'data-t': t, html: icon(ic) + `<span>${label}</span>` });
     if (!t.startsWith('@')) b.setAttribute('aria-pressed', 'false');
     b.onclick = () => {
-      if (t === '@photo') { commitInline(); $('#fileReport').click(); return; }
+      if (t === '@photo') { commitInline(); triggerPhotoPick('normal'); return; }
+      if (t === '@sbs') { commitInline(); triggerPhotoPick('sidebyside'); return; }
+      if (t === '@overview') { commitInline(); openPageList(); return; }
       if (t === '@camera') { commitInline(); camera(); return; }
       if (t === '@pdf') { commitInline(); openSave(); return; }
       setTool(V.tool === t ? 'select' : t);
@@ -191,13 +268,21 @@ export function buildReportBar() {
   }
 }
 // ---------- page navigation: ‹  Page X of N  › + Rotate 90° on photo pages ----------
-const kindOf = (i) => { const e = S.pages[i]; if (!e) return ''; if (e.report === 'title') return 'Title'; if (e.report === 'photo') return 'Photo ' + S.pages.slice(0, i + 1).filter(x => x.report === 'photo').length; return ''; };
+const kindOf = (i) => {
+  const e = S.pages[i]; if (!e) return '';
+  if (e.report === 'title') return 'Title';
+  if (e.report === 'photo') {
+    const num = S.pages.slice(0, i + 1).filter(x => x.report === 'photo').length;
+    return e.sideBySide ? `Side-by-side ${num}` : `Photo ${num}`;
+  }
+  return '';
+};
 export function buildReportNav() {
   const nav = $('#reportnav'); nav.innerHTML = '';
   const go = (d) => { commitInline(); const i = Math.max(0, Math.min(S.pages.length - 1, V.current + d)); scrollToPage(i); updateReportNav(); descFollow(S.pages[i]); };
   nav.append(
     el('button', { type: 'button', class: 'rn', 'data-act': 'prev', 'aria-label': 'Previous page', html: icon('left'), onclick: () => go(-1) }),
-    el('button', { type: 'button', class: 'rn-lab', 'data-act': 'pages', 'aria-label': 'All pages', onclick: () => openPageList() }),
+    el('button', { type: 'button', class: 'rn-lab', 'data-act': 'pages', 'aria-label': 'Report overview', onclick: () => openPageList() }),
     el('button', { type: 'button', class: 'rn', 'data-act': 'next', 'aria-label': 'Next page', html: icon('right'), onclick: () => go(1) }),
     el('button', { type: 'button', class: 'rn', 'data-act': 'rot-photo', title: 'Rotate photo 90°', 'aria-label': 'Rotate photo 90 degrees', html: icon('rotR'), hidden: '', onclick: () => rotateReportPhoto() }));
   updateReportNav();
@@ -214,34 +299,84 @@ export function updateReportNav() {
   const rotBtn = nav.querySelector('[data-act="rot-photo"]');
   if (rotBtn) rotBtn.hidden = S.pages[i]?.report !== 'photo';
 }
+function removeReportPage(i) {
+  const e = S.pages[i];
+  if (!e || e.report === 'title') return;
+  checkpoint();
+  S.pages.splice(i, 1);
+  if (V.current >= S.pages.length) V.current = Math.max(0, S.pages.length - 1);
+  syncReportFooters();
+  S.dirty = true; updateChrome(); updateReportNav();
+  toast('Page removed (Undo to restore).');
+  openPageList();
+}
+function moveReportPage(i, dir) {
+  const j = i + dir;
+  if (i < 1 || j < 1 || j >= S.pages.length) return;
+  checkpoint();
+  const [pg] = S.pages.splice(i, 1);
+  S.pages.splice(j, 0, pg);
+  V.current = j;
+  syncReportFooters();
+  S.dirty = true; updateChrome(); updateReportNav();
+  openPageList();
+}
 export function openPageList() {
   commitInline();
-  openSheet('Pages & Report Options', (b) => {
-    const fCb = el('input', { type: 'checkbox', 'data-act': 'report-footer-live' }); fCb.checked = footerPref;
-    fCb.onchange = () => { setFooterPref(fCb.checked); syncReportFooters(); S.dirty = true; updateChrome(); toast(footerPref ? 'Date, time & page footer added.' : 'Date & time footer removed.'); };
-    const laySeg = el('div', { class: 'seg', role: 'group', 'aria-label': 'New photos per page' },
-      ...[1, 2].map(n => el('button', { type: 'button', 'data-pp': String(n), 'aria-pressed': String(perPagePref === n), text: n === 1 ? '1 / page' : '2 / page', onclick: () => { setPerPage(n); laySeg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.pp === n))); toast(`New photos will be added ${n} per page.`); } })));
-    b.append(
-      el('label', { class: 'check-row' }, fCb, el('span', { text: 'Show date, time & page footer on photo pages' })),
-      el('div', { class: 'row', style: 'align-items:center;justify-content:space-between;margin:6px 0 10px' }, el('span', { class: 'hint', text: 'New photos:' }), laySeg));
+  openSheet('Report Overview', (b) => {
+    // Quick add toolbar right at top so you can see all previous photos while adding or removing
+    const quickBar = el('div', { class: 'rpages-bar' },
+      el('button', { type: 'button', class: 'btn primary small', 'data-act': 'ov-add', html: icon('image') + '<span>+ Add photo</span>', onclick: () => triggerPhotoPick('normal', -1, true) }),
+      el('button', { type: 'button', class: 'btn small', 'data-act': 'ov-sbs', html: icon('split') + '<span>+ Side-by-side</span>', onclick: () => triggerPhotoPick('sidebyside', -1, true) }),
+      el('button', { type: 'button', class: 'btn small', 'data-act': 'ov-cam', html: icon('scan') + '<span>Camera</span>', onclick: () => { closeSheet(true); camera(); } }));
+    b.append(quickBar, el('p', { class: 'hint', text: `${S.pages.length} page${S.pages.length > 1 ? 's' : ''} — tap a page to jump, "+2nd" to compare side-by-side, or × to remove.` }));
     const grid = el('div', { class: 'rpages' });
     S.pages.forEach((e, i) => {
       const th = el('div', { class: 'th', 'aria-hidden': 'true' });
-      const img = e.objs.find(o => o.type === 'image' && o.base), desc = e.objs.find(o => o.description);
+      const baseImgs = e.objs.filter(o => o.type === 'image' && o.base);
+      const desc = e.objs.find(o => o.description);
       if (e.report === 'title') {
         th.append(el('div', { class: 'tt', text: e.objs[0]?.text || 'Report title' }));
         if (desc?.text) th.append(el('div', { class: 'dd', text: desc.text }));
+      } else if (baseImgs.length >= 2) {
+        const pair = el('div', { class: 'th-pair' + (e.sideBySide ? ' sbs' : '') });
+        for (const bi of baseImgs.slice(0, 2)) {
+          const a = S.assets.get(bi.asset);
+          if (a) pair.append(el('img', { src: a.url, alt: '' }));
+        }
+        th.append(pair);
+        if (desc?.text) th.append(el('div', { class: 'dd', text: desc.text }));
       } else {
-        const a = img && S.assets.get(img.asset); if (a) th.append(el('img', { src: a.url, alt: '' }));
+        const a = baseImgs[0] && S.assets.get(baseImgs[0].asset);
+        if (a) th.append(el('img', { src: a.url, alt: '' }));
         if (desc?.text) th.append(el('div', { class: 'dd', text: desc.text }));
       }
-      const sub = e.report === 'title' ? (desc?.text ? 'With description' : 'Title page') : (desc?.text ? desc.text : 'No description yet');
+      const sub = e.report === 'title' ? (desc?.text ? 'With description' : 'Title page') : (desc?.text ? desc.text : (e.sideBySide && baseImgs.length === 1 ? 'Tap +2nd for right photo' : 'No description yet'));
       const card = el('button', { type: 'button', class: 'rpage', 'data-page': String(i), 'aria-label': `Page ${i + 1}${kindOf(i) ? ', ' + kindOf(i) : ''}`, onclick: () => { closeSheet(); scrollToPage(i); updateReportNav(); } },
         th, el('span', { class: 'pl', text: `${i + 1} · ${kindOf(i) || 'Page'}` }), el('span', { class: 'ps', text: sub }));
       if (i === V.current) card.setAttribute('aria-current', 'page');
-      grid.append(card);
+      const wrap = el('div', { class: 'rpage-wrap' }, card);
+      if (e.report === 'photo') {
+        const acts = el('div', { class: 'rpage-acts' });
+        if (baseImgs.length === 1) {
+          acts.append(el('button', { type: 'button', class: 'rp-act', 'data-act': 'pair-sbs', title: 'Add 2nd photo side-by-side on this page', text: '+2nd', onclick: (ev) => { ev.stopPropagation(); triggerPhotoPick('pair', i, true); } }));
+        }
+        if (i > 1) acts.append(el('button', { type: 'button', class: 'rp-act', 'data-act': 'move-prev', title: 'Move earlier', 'aria-label': 'Move page earlier', text: '←', onclick: (ev) => { ev.stopPropagation(); moveReportPage(i, -1); } }));
+        if (i < S.pages.length - 1) acts.append(el('button', { type: 'button', class: 'rp-act', 'data-act': 'move-next', title: 'Move later', 'aria-label': 'Move page later', text: '→', onclick: (ev) => { ev.stopPropagation(); moveReportPage(i, 1); } }));
+        acts.append(el('button', { type: 'button', class: 'rp-act danger', 'data-act': 'del-page', title: 'Remove this page', 'aria-label': 'Remove page', text: '×', onclick: (ev) => { ev.stopPropagation(); removeReportPage(i); } }));
+        wrap.append(acts);
+      }
+      grid.append(wrap);
     });
-    b.append(el('p', { class: 'hint', text: `${S.pages.length} pages – tap one to go there.` }), grid);
+    const fCb = el('input', { type: 'checkbox', 'data-act': 'report-footer-live' }); fCb.checked = footerPref;
+    fCb.onchange = () => { setFooterPref(fCb.checked); syncReportFooters(); S.dirty = true; updateChrome(); toast(footerPref ? 'Date, time & page footer added.' : 'Date & time footer removed.'); };
+    const laySeg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Default layout for new photos' },
+      ...[1, 2].map(n => el('button', { type: 'button', 'data-pp': String(n), 'aria-pressed': String(perPagePref === n), text: n === 1 ? '1 / page' : '2 / page', onclick: () => { setPerPage(n); laySeg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.pp === n))); toast(`Default layout: ${n} photo${n > 1 ? 's' : ''} per page.`); } })));
+    b.append(
+      grid,
+      el('div', { class: 'rpages-opts' },
+        el('label', { class: 'check-row' }, fCb, el('span', { text: 'Show date, time & page footer on photo pages' })),
+        el('div', { class: 'row', style: 'align-items:center;justify-content:space-between;margin-top:6px' }, el('span', { class: 'hint', text: 'Default for + Add photo:' }), laySeg)));
     setTimeout(() => grid.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' }), 0);
   }, { kind: 'rpages' });
 }
