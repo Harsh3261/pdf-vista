@@ -1,8 +1,8 @@
 // Object types, geometry ops and the SVG renderer for the page overlay.
-import { tiltFrame, svgEl, frame, rectFromAnchor, bboxOfPoints, normRect, padRect, accentColor } from './lib.js?v=1.6.2';
-import { ASC, LINE, lineH, isInert, textBoxSize, S, cssFont, layoutLines, layoutRich, segFace, measure, bLabel, SCRIPT, scriptShift } from './state.js?v=1.6.2';
-import * as SH from './shapes.js?v=1.6.2';
-import * as Measure from './measure.js?v=1.6.2';
+import { tiltFrame, svgEl, frame, rectFromAnchor, bboxOfPoints, normRect, padRect, accentColor } from './lib.js?v=1.6.3';
+import { ASC, LINE, lineH, isInert, textBoxSize, S, cssFont, layoutLines, layoutRich, segFace, measure, bLabel, SCRIPT, scriptShift } from './state.js?v=1.6.3';
+import * as SH from './shapes.js?v=1.6.3';
+import * as Measure from './measure.js?v=1.6.3';
 
 export const TYPE_LABEL = {
   markup: 'Text markup', ink: 'Drawing', shape: 'Shape', line: 'Line', note: 'Sticky note', stamp: 'Stamp', text: 'Text',
@@ -305,6 +305,17 @@ export function reflowPage(entry, print = false) {
     const bottom = empty(t) ? (t.below ? t.rect[3] + (t.gap ?? 4) : t.rect[3]) : t.rect[1];
     const dy = (bottom - (o.gap ?? 4)) - o.rect[3];
     if (Math.abs(dy) > 0.01) { translateObj(o, 0, dy); moved = true; }
+  }
+  if (entry.report === 'title' && entry.blank?.h) {
+    const vis = entry.objs.filter(o => !empty(o));
+    if (vis.length) {
+      const top = Math.max(...vis.map(o => o.rect[3])), bot = Math.min(...vis.map(o => o.rect[1]));
+      const dy = (entry.blank.h / 2) - (top + bot) / 2;
+      if (Math.abs(dy) > 0.5) {
+        for (const o of entry.objs) translateObj(o, 0, dy);
+        moved = true;
+      }
+    }
   }
   return moved;
 }

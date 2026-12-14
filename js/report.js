@@ -1,16 +1,16 @@
 // Photo Report: its own section. Flow: title → add photo → mark it → description under it → add page → make PDF.
-import { $, el, uid, rectFromAnchor, baseName, isTouch } from './lib.js?v=1.6.2';
-import * as Live from './livescan.js?v=1.6.2';
+import { $, el, uid, rectFromAnchor, baseName, isTouch } from './lib.js?v=1.6.3';
+import * as Live from './livescan.js?v=1.6.3';
 // Camera: the live camera, with a check after each photo (Retake / Keep & take another / Done)
 const camera = () => { if (Live.liveSupported()) Live.openLive({ photo: true }); else $('#fileReport').click(); };
-import { S, emit, checkpoint, textBoxSize } from './state.js?v=1.6.2';
-import { V, viewFor, scrollToPage } from './viewer.js?v=1.6.2';
-import { reflowPage } from './objects.js?v=1.6.2';
-import { P, saveProps } from './tools.js?v=1.6.2';
-import { icon } from './icons.js?v=1.6.2';
-import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.6.2';
-import { fileToAsset, startDoc, showEmpty, setTool, updateChrome } from './app.js?v=1.6.2';
-import { openSave, commitInline, descFollow } from './panels.js?v=1.6.2';
+import { S, emit, checkpoint, textBoxSize } from './state.js?v=1.6.3';
+import { V, viewFor, scrollToPage } from './viewer.js?v=1.6.3';
+import { reflowPage } from './objects.js?v=1.6.3';
+import { P, saveProps } from './tools.js?v=1.6.3';
+import { icon } from './icons.js?v=1.6.3';
+import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.6.3';
+import { fileToAsset, startDoc, showEmpty, setTool, updateChrome } from './app.js?v=1.6.3';
+import { openSave, commitInline, descFollow } from './panels.js?v=1.6.3';
 
 const PAGE = [612, 792]; // Letter
 const M = 36;
@@ -25,20 +25,12 @@ function textObj(x, y, opts) {
   const { W, H } = textBoxSize(o); o.rect = rectFromAnchor(x, y, W, H, 0);
   return o;
 }
-function stampNow() {
-  const d = new Date(), m = d.toLocaleString('en-US', { month: 'short' });
-  let h = d.getHours(); const ap = h < 12 ? 'a.m.' : 'p.m.'; h = h % 12 || 12;
-  return `${m}${m === 'May' ? '' : '.'} ${d.getDate()}, ${d.getFullYear()}, ${h}:${String(d.getMinutes()).padStart(2, '0')} ${ap}`;
-}
 function titlePage(title, summary) {
   const [pw, ph] = PAGE, w = pw - 2 * M;
-  const t = textObj(M, ph - 54, { size: 18, bold: true, align: 'center', wrapW: w, keepEmpty: true, placeholder: 'Report title', text: title || '' });
-  // optional report summary under the title; blank prints nothing and takes no space in the PDF
-  const sum = { ...textObj(M, 0, { size: 12, align: 'center', wrapW: w, keepEmpty: true, placeholder: 'Tap to add a summary (optional)', description: true, summary: true, text: summary || '' }), below: t.id, gap: 8 };
-  const rule = { id: uid(), type: 'panel', rect: [M, 0, pw - M, 0.75], fill: '#9aa0ad', below: sum.id, gap: 10 };
-  const author = (() => { try { return JSON.parse(localStorage.getItem('pdfvista.saveopts') || '{}').author || ''; } catch { return ''; } })();
-  const date = { ...textObj(M, 0, { size: 7.5, italic: true, align: 'center', wrapW: w, color: '#333333', text: `Created ${stampNow()}` + (author ? ` by ${author}` : '') }), below: rule.id, gap: 5 };
-  const e = { key: uid('p'), src: null, idx: 0, rot: 0, crop: null, blank: { w: pw, h: ph }, report: 'title', objs: [t, sum, rule, date] };
+  const t = textObj(M, ph / 2 + 24, { size: 24, bold: true, align: 'center', wrapW: w, keepEmpty: true, placeholder: 'Report title', text: title || '' });
+  // optional report description under the title; blank prints nothing and takes no space in the PDF
+  const sum = { ...textObj(M, 0, { size: 13, align: 'center', wrapW: w, keepEmpty: true, placeholder: 'Tap to add a description (optional)', description: true, summary: true, text: summary || '' }), below: t.id, gap: 14 };
+  const e = { key: uid('p'), src: null, idx: 0, rot: 0, crop: null, blank: { w: pw, h: ph }, report: 'title', objs: [t, sum] };
   reflowPage(e);
   return e;
 }
@@ -75,7 +67,7 @@ export function openReportStart() {
     const sm = el('textarea', { class: 'field', rows: 3, placeholder: 'A few lines about this report', 'aria-label': 'Summary (optional)', autocapitalize: 'sentences', spellcheck: 'true' });
     sm.value = pendingSummary;
     sm.addEventListener('input', () => { pendingSummary = sm.value; });
-    b.append(el('div', { class: 'col' }, el('label', { text: 'Summary — optional' }), sm, el('p', { class: 'hint', text: 'Prints under the title on page 1. Leave it blank and nothing prints.' })));
+    b.append(el('div', { class: 'col' }, el('label', { text: 'Description — optional' }), sm, el('p', { class: 'hint', text: 'Centered under the title on page 1. Leave it blank and nothing prints.' })));
     b.append(el('div', { class: 'save-actions' }, el('button', { type: 'button', class: 'btn primary big wide', 'data-act': 'first-photo', html: icon('image') + '<span>Add first photo</span>', onclick: () => { pendingTitle = t.value; pendingSummary = sm.value; $('#fileReport').click(); } }),
       el('button', { type: 'button', class: 'btn big wide', 'data-act': 'first-camera', html: icon('scan') + '<span>Take photos with the camera</span>', onclick: () => { pendingTitle = t.value; pendingSummary = sm.value; closeSheet(true); camera(); } })));
     b.append(el('p', { class: 'hint', text: 'On a phone you can take the photo now or pick it from your library.' }));
