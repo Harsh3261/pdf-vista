@@ -1,12 +1,12 @@
 // Pointer interaction for every tool: create, select, move, resize.
-import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.5.6';
-import { S, checkpoint, emit, textLines, charOffsets, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.5.6';
+import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.5.7';
+import { S, checkpoint, emit, textLines, charOffsets, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.5.7';
 const RC = () => P.report?.color || '#ffd400';
 const inkOn = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.55 ? '#111111' : '#ffffff'; };
-import { V, viewFor, redraw } from './viewer.js?v=1.5.6';
-import { objBBox, translateObj, resizeObj, fitText, stampTextWidth, RESIZABLE } from './objects.js?v=1.5.6';
-import * as SH from './shapes.js?v=1.5.6';
-import * as Measure from './measure.js?v=1.5.6';
+import { V, viewFor, redraw } from './viewer.js?v=1.5.7';
+import { objBBox, translateObj, resizeObj, fitText, stampTextWidth, RESIZABLE } from './objects.js?v=1.5.7';
+import * as SH from './shapes.js?v=1.5.7';
+import * as Measure from './measure.js?v=1.5.7';
 
 export const DEFAULTS = {
   highlight: { color: '#ffd84d', opacity: 0.45 }, underline: { color: '#1f6bff', opacity: 1 }, strike: { color: '#e5383b', opacity: 1 },
@@ -155,7 +155,7 @@ export function attachPage(pv) {
     if (e.touches.length !== 1 || V.pinching) return;
     const t = e.target;
     if (t.closest?.('.inl-ed, .fw, .tbox')) return;
-    if (t.closest?.('.hit, .handle') || DRAW_TOOLS.has(V.tool)) e.preventDefault();
+    if (t.closest?.('.hit, .handle') || DRAW_TOOLS.has(V.tool) || (V.tool === 'select' && V.multiSelect)) e.preventDefault();
   }, { passive: false });
   pv.el.addEventListener('pointermove', (e) => onMove(e, pv));
   pv.el.addEventListener('pointerup', (e) => onUp(e, pv));
@@ -205,6 +205,11 @@ function onDown(e, pv) {
       if (o.type !== 'markup') startDrag(e, pv, { mode: 'move', id, x0: x, y0: y, moved: false, editOnTap: edit });
       return;
     }
+    if (t === 'select' && (e.pointerType !== 'touch' || V.multiSelect)) {
+      e.preventDefault();
+      startDrag(e, pv, { mode: 'marquee', x0: x, y0: y, x1: x, y1: y, moved: false, additive: !!(e.shiftKey || V.multiSelect) });
+      return;
+    }
     if (V.selected) select(null, null);
     return;
   }
@@ -247,6 +252,19 @@ function onMove(e, pv) {
   const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
   const [x, y] = pv.toUser(e.clientX, e.clientY);
   const d = drag;
+  if (d.mode === 'marquee') {
+    d.x1 = x; d.y1 = y;
+    if (!d.moved && Math.hypot(x - d.x0, y - d.y0) * V.zoom < 4) return;
+    d.moved = true;
+    const r = normRect([d.x0, d.y0, d.x1, d.y1]);
+    V.preview = {
+      key: pv.key,
+      draw: (g) => {
+        svgEl('path', { d: SH.toSvgD(SH.rectPath(r)), fill: accentColor(0.1), stroke: accentColor(), 'stroke-width': 1.25, 'stroke-dasharray': '5 3', 'vector-effect': 'non-scaling-stroke' }, g);
+      },
+    };
+    redraw(pv.key); return;
+  }
   if (d.mode === 'ink') {
     for (const ce of events.length ? events : [e]) {
       const [cx, cy] = pv.toUser(ce.clientX, ce.clientY);
@@ -345,6 +363,24 @@ function onUp(e, pv) {
   endDragState(pv); // full redraw from here on (the ghost element is dropped)
   try { pv.el.releasePointerCapture(e.pointerId); } catch { }
   const entry = pv.entry, t = V.tool;
+  if (d.mode === 'marquee') {
+    if (!d.moved) {
+      if (!d.additive && V.selected) select(null, null);
+      else redraw(pv.key);
+      return;
+    }
+    const r = normRect([d.x0, d.y0, d.x1, d.y1]);
+    const hits = entry.objs.filter(o => !o.base && !o.carried && intersectRect(r, objBBox(o))).map(o => o.id);
+    const ids = d.additive && V.selPage === pv.key && V.selIds?.size ? [...new Set([...V.selIds, ...hits])] : hits;
+    if (!ids.length) { if (!d.additive) select(null, null); else redraw(pv.key); return; }
+    if (ids.length === 1) { select(pv.key, ids[0]); return; }
+    const prev = V.selPage;
+    V.selPage = pv.key; V.selIds = new Set(ids); V.selected = ids[ids.length - 1];
+    if (prev && prev !== pv.key) redraw(prev);
+    redraw(pv.key);
+    H.select?.(findObj(pv.key, V.selected), pv.key);
+    return;
+  }
   if (d.mode === 'move' || d.mode === 'resize') {
     if (d.moved) { emit('objs', pv.key); H.select?.(findObj(pv.key, d.id), pv.key); redraw(pv.key); return; }
     redraw(pv.key);
@@ -478,7 +514,7 @@ async function sigFieldAt(pv, x, y) {
   const inside = (r) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
   const f = pv.entry.objs.find(o => o.type === 'field' && o.sub === 'sig' && inside(o.rect));
   if (f) return f.rect;
-  const { pageAnnots } = await import('./state.js?v=1.5.6');
+  const { pageAnnots } = await import('./state.js?v=1.5.7');
   const a = (await pageAnnots(pv.entry)).find(a => a.fieldType === 'Sig' && inside(a.rect));
   return a ? a.rect : null;
 }

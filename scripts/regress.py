@@ -315,7 +315,33 @@ with sync_playwright() as p:
     pg_p.wait_for_timeout(150)
     al_n = pg_p.evaluate("() => document.querySelectorAll('#propbar [data-align]').length")
     pg_p.click('#propbar [data-act="multi-done"]')
-    results['multi_select'] = (ms0['mt'] and ms0['sa'] and al_n == 6, f"{ms0} align={al_n}")
+    # Marquee drag-box multi-select & Align Left on Parker p.1
+    m_pts = pg_p.evaluate("""() => {
+      const { S, viewer, state } = window.__pdfstudio;
+      const e0 = S.pages[0], pv = viewer.viewFor(e0.key);
+      e0.objs.push(
+        { id: 'mq1', type: 'shape', sub: 'rect', rect: [80, 620, 140, 660], color: '#e5383b', width: 2, opacity: 1 },
+        { id: 'mq2', type: 'shape', sub: 'rect', rect: [130, 560, 190, 600], color: '#1f6bff', width: 2, opacity: 1 }
+      );
+      state.emit('objs', e0.key);
+      const r = pv.vpRect([60, 540, 210, 680]), box = pv.el.getBoundingClientRect();
+      return { x0: box.left + Math.min(r[0], r[2]), y0: box.top + Math.min(r[1], r[3]), x1: box.left + Math.max(r[0], r[2]), y1: box.top + Math.max(r[1], r[3]) };
+    }""")
+    pg_p.wait_for_timeout(150)
+    pg_p.mouse.move(m_pts['x0'], m_pts['y0']); pg_p.mouse.down(); pg_p.mouse.move(m_pts['x1'], m_pts['y1'], steps=6); pg_p.mouse.up()
+    pg_p.wait_for_timeout(200)
+    mq_sel = pg_p.evaluate("() => ({ n: window.__pdfstudio.V.selIds?.size || 0, alignBtns: document.querySelectorAll('#propbar [data-align]').length })")
+    pg_p.click('#propbar [data-align="left"]')
+    pg_p.wait_for_timeout(150)
+    mq_aligned = pg_p.evaluate("""() => {
+      const e0 = window.__pdfstudio.S.pages[0];
+      const a = e0.objs.find(o => o.id === 'mq1'), b = e0.objs.find(o => o.id === 'mq2');
+      const ok = a && b && Math.abs(a.rect[0] - b.rect[0]) < 0.5;
+      e0.objs = e0.objs.filter(o => o.id !== 'mq1' && o.id !== 'mq2');
+      window.__pdfstudio.state.emit('objs', e0.key);
+      return ok;
+    }""")
+    results['multi_select'] = (ms0['mt'] and ms0['sa'] and al_n == 6 and mq_sel['n'] == 2 and mq_sel['alignBtns'] == 6 and mq_aligned, f"{ms0} align={al_n} marquee={mq_sel} aligned={mq_aligned}")
 
     xl = pg_p.evaluate(f"async () => {{ const {{ pdfToXlsx }} = await import('./js/toexcel.js?v={VER}'); const o = await pdfToXlsx(window.__pdfstudio.S.sources[0].bytes, {{}}); return {{ nums: o.numbers, sheets: o.sheets }}; }}")
     results['parker_excel'] = (xl['nums'] == 3794, str(xl))
