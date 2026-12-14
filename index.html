@@ -19,7 +19,7 @@
   d.documentElement.dataset.theme = l ? 'light' : 'dark'; d.querySelector('meta[name="theme-color"]').content = l ? '#f4f1ea' : '#0d0d10';
   d.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').content = l ? 'default' : 'black-translucent'; } catch (e) { } })();
 </script>
-<link rel="stylesheet" href="css/app.css?v=1.6.3">
+<link rel="stylesheet" href="css/app.css?v=1.6.4">
 </head>
 <body>
 <div id="app">
@@ -31,6 +31,7 @@
     <button class="ib" id="btnOpen" type="button" title="Open PDF (Ctrl+O)" aria-label="Open PDF"></button>
     <button class="ib" id="btnSidebar" type="button" title="Toggle Pages & Bookmarks sidebar" aria-label="Toggle sidebar" aria-pressed="false" hidden></button>
     <button type="button" id="docTitle" class="doc-title" title="Rename" aria-label="Rename file" hidden></button>
+    <button type="button" id="modePill" class="mode-pill" title="Click or press Esc to exit tool" hidden><span class="mp-dot"></span><span class="mp-txt"></span><span class="mp-x" aria-hidden="true">×</span></button>
     <div class="spacer"></div>
     <button class="cmd-btn" id="btnCmd" type="button" title="Quick command & tool search (Ctrl+K)" aria-label="Search tools and commands"><span class="cmd-ico"></span><span class="cmd-lbl">Tools…</span><kbd id="cmdHint">Ctrl+K</kbd></button>
     <button class="ib" id="btnTheme" type="button" title="Switch theme" aria-label="Switch theme"></button>
@@ -114,6 +115,6 @@
 <input type="file" id="fileReport" accept="image/*" multiple hidden>
 <input type="file" id="fileScan" accept="image/*" capture="environment" hidden>
 <input type="file" id="fileScanPick" accept="image/*" hidden>
-<script type="module" src="js/app.js?v=1.6.3"></script>
+<script type="module" src="js/app.js?v=1.6.4"></script>
 </body>
 </html>
