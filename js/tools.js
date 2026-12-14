@@ -1,12 +1,12 @@
 // Pointer interaction for every tool: create, select, move, resize.
-import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.6.5';
-import { S, checkpoint, emit, textLines, charOffsets, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.6.5';
+import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.6.6';
+import { S, checkpoint, emit, textLines, charOffsets, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.6.6';
 const RC = () => P.report?.color || '#ffd400';
 const inkOn = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.55 ? '#111111' : '#ffffff'; };
-import { V, viewFor, redraw } from './viewer.js?v=1.6.5';
-import { objBBox, translateObj, resizeObj, fitText, stampTextWidth, RESIZABLE } from './objects.js?v=1.6.5';
-import * as SH from './shapes.js?v=1.6.5';
-import * as Measure from './measure.js?v=1.6.5';
+import { V, viewFor, redraw } from './viewer.js?v=1.6.6';
+import { objBBox, translateObj, resizeObj, fitText, stampTextWidth, RESIZABLE } from './objects.js?v=1.6.6';
+import * as SH from './shapes.js?v=1.6.6';
+import * as Measure from './measure.js?v=1.6.6';
 
 export const DEFAULTS = {
   highlight: { color: '#ffd84d', opacity: 0.45 }, underline: { color: '#1f6bff', opacity: 1 }, strike: { color: '#e5383b', opacity: 1 },
@@ -21,7 +21,7 @@ P.shape = { ...P.shape, fill: null };
 export const saveProps = () => { try { localStorage.setItem('pdfvista.props', JSON.stringify({ ...P, shape: { ...P.shape, fill: null } })); } catch { } };
 export const propKey = (tool) => ({ rect: 'shape', ellipse: 'shape', arrow: 'line', date: 'text', check: 'mark', cross: 'mark', dot: 'mark' })[tool] || tool;
 
-export const DRAW_TOOLS = new Set(['measure', 'marker', 'balloon', 'highlight', 'underline', 'strike', 'note', 'ink', 'rect', 'ellipse', 'line', 'arrow', 'stamp', 'text', 'image', 'whiteout', 'link', 'redact', 'crop', 'sign', 'initials', 'date', 'check', 'cross', 'dot', 'ftext', 'fmulti', 'fcheck', 'fdrop', 'fsig']);
+export const DRAW_TOOLS = new Set(['measure', 'marker', 'balloon', 'callout', 'highlight', 'underline', 'strike', 'note', 'ink', 'rect', 'ellipse', 'line', 'arrow', 'stamp', 'text', 'image', 'whiteout', 'link', 'redact', 'crop', 'sign', 'initials', 'date', 'check', 'cross', 'dot', 'ftext', 'fmulti', 'fcheck', 'fdrop', 'fsig']);
 export const H = {}; // hooks set by app: openText, openNote, select, toast, pendingAsset(), afterCreate
 
 export const findObj = (key, id) => S.pages.find(p => p.key === key)?.objs.find(o => o.id === id);
@@ -298,12 +298,12 @@ function onMove(e, pv) {
       Measure.loupe(pv, x, y);
       redraw(pv.key); return;
     }
-    const lineT = t === 'line' || t === 'arrow', rep = !!S.report, pc = rep ? RC() : lineT ? P.line.color : P.shape.color, pw = rep ? 3 : lineT ? P.line.width : P.shape.width;
+    const lineT = t === 'line' || t === 'arrow' || t === 'callout', rep = !!S.report, pc = rep ? RC() : lineT ? P.line.color : P.shape.color, pw = rep ? 3 : lineT ? P.line.width : P.shape.width;
     const pedge = rep ? '#1a1a1a' : isPhotoPage(S.pages.find(e => e.key === pv.key)) ? edgeFor(pc) : null;
     V.preview = {
       key: pv.key, draw: (g) => {
         if (lineT) {
-          const dd = SH.toSvgD([['M', d.x0, d.y0], ['L', x, y], ...(t === 'arrow' ? SH.arrowHead(d.x0, d.y0, x, y, pw) : [])]);
+          const dd = SH.toSvgD([['M', d.x0, d.y0], ['L', x, y], ...(t === 'arrow' || t === 'callout' ? SH.arrowHead(d.x0, d.y0, x, y, pw) : [])]);
           if (pedge) svgEl('path', { d: dd, stroke: pedge, 'stroke-width': pw + 2, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
           svgEl('path', { d: dd, stroke: pc, 'stroke-width': pw, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
         } else {
@@ -405,8 +405,16 @@ function onUp(e, pv) {
     const r = normRect([d.x0, d.y0, d.x1, d.y1]);
     const big = (r[2] - r[0]) * V.zoom > 6 || (r[3] - r[1]) * V.zoom > 6;
     if (t === 'measure') { Measure.loupe(null); Measure.finish(pv, entry, d, big); redraw(pv.key); return; }
-    if (t === 'line' || t === 'arrow') {
-      if (big) addObj(entry, S.report ? { type: 'line', pts: [d.x0, d.y0, d.x1, d.y1], arrow: t === 'arrow', color: RC(), edge: '#1a1a1a', width: 3, opacity: 1 } : { type: 'line', pts: [d.x0, d.y0, d.x1, d.y1], arrow: t === 'arrow', color: P.line.color, width: P.line.width, opacity: P.line.opacity, ...(isPhotoPage(entry) ? { edge: edgeFor(P.line.color) } : {}) }, true);
+    if (t === 'line' || t === 'arrow' || t === 'callout') {
+      if (big) {
+        const col = S.report ? RC() : P.line.color;
+        addObj(entry, S.report ? { type: 'line', pts: [d.x0, d.y0, d.x1, d.y1], arrow: t !== 'line', color: col, edge: '#1a1a1a', width: 3, opacity: 1 } : { type: 'line', pts: [d.x0, d.y0, d.x1, d.y1], arrow: t !== 'line', color: col, width: P.line.width, opacity: P.line.opacity, ...(isPhotoPage(entry) ? { edge: edgeFor(col) } : {}) }, true);
+        if (t === 'callout') {
+          const tx = { type: 'text', text: '', family: 'sans', size: 12, bold: true, color: col, ...(S.report ? { edge: '#1a1a1a' } : {}), rot: d.rot || 0, rect: rectFromAnchor(d.x0, d.y0 + 14, 90, 18, d.rot || 0) };
+          const placed = addObj(entry, tx, true);
+          H.openText?.(placed, pv, true);
+        }
+      }
     } else if (t === 'rect' || t === 'ellipse') {
       if (big) addObj(entry, S.report ? { type: 'shape', sub: t, rect: r, color: RC(), edge: '#1a1a1a', fill: null, width: 3, opacity: 1 } : { type: 'shape', sub: t, rect: r, color: P.shape.color, fill: P.shape.fill, width: P.shape.width, opacity: P.shape.opacity, ...(isPhotoPage(entry) ? { edge: edgeFor(P.shape.color) } : {}) }, true);
     } else if (t === 'whiteout') { if (big) addObj(entry, { type: 'whiteout', rect: r, color: '#ffffff' }, true); }
@@ -514,7 +522,7 @@ async function sigFieldAt(pv, x, y) {
   const inside = (r) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
   const f = pv.entry.objs.find(o => o.type === 'field' && o.sub === 'sig' && inside(o.rect));
   if (f) return f.rect;
-  const { pageAnnots } = await import('./state.js?v=1.6.5');
+  const { pageAnnots } = await import('./state.js?v=1.6.6');
   const a = (await pageAnnots(pv.entry)).find(a => a.fieldType === 'Sig' && inside(a.rect));
   return a ? a.rect : null;
 }
