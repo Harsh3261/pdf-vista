@@ -1,8 +1,8 @@
 // Object types, geometry ops and the SVG renderer for the page overlay.
-import { tiltFrame, svgEl, frame, rectFromAnchor, bboxOfPoints, normRect, padRect, accentColor } from './lib.js?v=1.6.7';
-import { ASC, LINE, lineH, isInert, textBoxSize, S, cssFont, layoutLines, layoutRich, segFace, measure, bLabel, SCRIPT, scriptShift } from './state.js?v=1.6.7';
-import * as SH from './shapes.js?v=1.6.7';
-import * as Measure from './measure.js?v=1.6.7';
+import { tiltFrame, svgEl, frame, rectFromAnchor, bboxOfPoints, normRect, padRect, accentColor } from './lib.js?v=1.6.8';
+import { ASC, LINE, lineH, isInert, textBoxSize, S, cssFont, layoutLines, layoutRich, segFace, measure, bLabel, SCRIPT, scriptShift } from './state.js?v=1.6.8';
+import * as SH from './shapes.js?v=1.6.8';
+import * as Measure from './measure.js?v=1.6.8';
 
 export const TYPE_LABEL = {
   markup: 'Text markup', ink: 'Drawing', shape: 'Shape', line: 'Line', note: 'Sticky note', stamp: 'Stamp', text: 'Text',
@@ -190,7 +190,7 @@ export function drawObj(o, g, entry, covered) {
       const d = SH.toSvgD([['M', x1, y1], ['L', x2, y2], ...(o.arrow ? SH.arrowHead(x1, y1, x2, y2, o.width) : [])]);
       if (o.edge) svgEl('path', { d, stroke: o.edge, 'stroke-width': o.width + 2, 'stroke-opacity': op, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, root);
       svgEl('path', { d, stroke: o.color, 'stroke-width': o.width, 'stroke-opacity': op, fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, root);
-      hitPath(d, o.width + (o.edge ? 2 : 0), root, false);
+      if (!o.base) hitPath(d, o.width + (o.edge ? 2 : 0), root, false);
       break;
     }
     case 'note': {

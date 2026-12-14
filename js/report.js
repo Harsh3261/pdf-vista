@@ -1,16 +1,16 @@
 // Photo Report: its own section. Flow: title → add photo → mark it → description under it → add page → make PDF.
-import { $, el, uid, rectFromAnchor, baseName, isTouch } from './lib.js?v=1.6.7';
-import * as Live from './livescan.js?v=1.6.7';
+import { $, el, uid, rectFromAnchor, baseName, isTouch } from './lib.js?v=1.6.8';
+import * as Live from './livescan.js?v=1.6.8';
 // Camera: the live camera, with a check after each photo (Retake / Keep & take another / Done)
 const camera = () => { if (Live.liveSupported()) Live.openLive({ photo: true }); else $('#fileReport').click(); };
-import { S, emit, checkpoint, textBoxSize } from './state.js?v=1.6.7';
-import { V, viewFor, scrollToPage } from './viewer.js?v=1.6.7';
-import { reflowPage } from './objects.js?v=1.6.7';
-import { P, saveProps } from './tools.js?v=1.6.7';
-import { icon } from './icons.js?v=1.6.7';
-import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.6.7';
-import { fileToAsset, startDoc, showEmpty, setTool, updateChrome } from './app.js?v=1.6.7';
-import { openSave, commitInline, descFollow } from './panels.js?v=1.6.7';
+import { S, emit, checkpoint, textBoxSize } from './state.js?v=1.6.8';
+import { V, viewFor, scrollToPage } from './viewer.js?v=1.6.8';
+import { reflowPage } from './objects.js?v=1.6.8';
+import { P, saveProps } from './tools.js?v=1.6.8';
+import { icon } from './icons.js?v=1.6.8';
+import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.6.8';
+import { fileToAsset, startDoc, showEmpty, setTool, updateChrome } from './app.js?v=1.6.8';
+import { openSave, commitInline, descFollow } from './panels.js?v=1.6.8';
 
 const PAGE = [612, 792]; // Letter
 const M = 36;
@@ -64,24 +64,38 @@ function twoPhotoPage(a, b) {
   });
   return { key: uid('p'), src: null, idx: 0, rot: 0, crop: null, blank: { w: pw, h: ph }, report: 'photo', objs };
 }
-const SBS_GAP = 16;
+const SBS_PAGE = [792, 612]; // Landscape Letter (11 x 8.5 in) for spacious side-by-side comparisons
+const SBS_GAP = 24;
+const SBS_MAX_H = 380;
 function sideBySidePage(a, b, prevDesc) {
-  const [pw, ph] = PAGE, colW = (pw - 2 * M - SBS_GAP) / 2, maxH = Math.round(ph * 0.54), top = ph - M - 8;
+  const [pw, ph] = SBS_PAGE, colW = (pw - 2 * M - SBS_GAP) / 2, top = ph - M;
   const objs = [];
-  const slots = [a, b];
-  slots.forEach((as, idx) => {
+  // subtle vertical center divider (non-selectable base line)
+  objs.push({ id: uid(), type: 'line', pts: [pw / 2, 46, pw / 2, top], color: '#d8dce6', width: 1, base: true, sbsDivider: true });
+  [a, b].forEach((as, idx) => {
     if (!as) return;
     const colX = M + idx * (colW + SBS_GAP);
-    const k = Math.min(colW / as.w, maxH / as.h);
+    const k = Math.min(colW / as.w, SBS_MAX_H / as.h);
     const iw = as.w * k, ih = as.h * k;
     const ix = colX + (colW - iw) / 2;
-    const iy = top - maxH + (maxH - ih) / 2;
+    const iy = top - SBS_MAX_H + (SBS_MAX_H - ih) / 2;
     objs.push({ id: uid(), type: 'image', asset: as.id, rot: 0, rect: [ix, iy, ix + iw, iy + ih], base: true, sbsSlot: idx });
-    const dOpts = { size: 11, align: 'center', wrapW: colW, keepEmpty: true, placeholder: idx === 0 ? 'Tap to describe left photo (e.g. Good)' : 'Tap to describe right photo (e.g. Bad)', description: true };
+    const dOpts = { size: 11.5, align: 'center', wrapW: colW, keepEmpty: true, placeholder: idx === 0 ? 'Tap to describe left photo (e.g. Good / Pass)' : 'Tap to describe right photo (e.g. Bad / Fail)', description: true };
     if (idx === 0 && prevDesc?.text) { dOpts.text = prevDesc.text; if (prevDesc.spans?.length) dOpts.spans = prevDesc.spans; }
-    objs.push(textObj(colX, top - maxH - 14, dOpts));
+    objs.push(textObj(colX, top - SBS_MAX_H - 14, dOpts));
   });
   return { key: uid('p'), src: null, idx: 0, rot: 0, crop: null, blank: { w: pw, h: ph }, report: 'photo', sideBySide: true, objs };
+}
+function remapMarkup(o, oldR, newR) {
+  const [ox0, oy0, ox1, oy1] = oldR, [nx0, ny0, nx1, ny1] = newR;
+  const ow = ox1 - ox0 || 1, oh = oy1 - oy0 || 1, sx = (nx1 - nx0) / ow, sy = (ny1 - ny0) / oh;
+  const mx = (x) => nx0 + (x - ox0) * sx, my = (y) => ny0 + (y - oy0) * sy;
+  const c = structuredClone(o);
+  if (c.rect) c.rect = [mx(c.rect[0]), my(c.rect[1]), mx(c.rect[2]), my(c.rect[3])];
+  if (c.pts) c.pts = c.pts.map((v, i) => (i % 2 ? my(v) : mx(v)));
+  if (c.paths) c.paths = c.paths.map(p => p.map((v, i) => (i % 2 ? my(v) : mx(v))));
+  if (typeof c.size === 'number') c.size = Math.max(8, +(c.size * sx).toFixed(1));
+  return c;
 }
 function makePhotoPages(assets) {
   if (perPagePref !== 2) return assets.map(photoPage);
@@ -96,12 +110,13 @@ function makeSideBySidePages(assets) {
 }
 export function syncReportFooters() {
   if (!S.report) return;
-  const [pw] = PAGE, w = pw - 2 * M, n = S.pages.length, stamp = stampNow();
+  const n = S.pages.length, stamp = stampNow();
   S.pages.forEach((e, i) => {
     e.objs = e.objs.filter(o => !o.reportFooter);
     if (footerPref && e.report === 'photo') {
+      const pw = e.blank?.w || PAGE[0], w = pw - 2 * M;
       e.objs.push({
-        ...textObj(M, 26, { size: 8.5, italic: true, align: 'center', wrapW: w, color: '#555555', text: `${stamp}  ·  Page ${i + 1} of ${n}` }),
+        ...textObj(M, 24, { size: 8.5, italic: true, align: 'center', wrapW: w, color: '#555555', text: `${stamp}  ·  Page ${i + 1} of ${n}` }),
         reportFooter: true,
       });
     }
@@ -114,7 +129,7 @@ async function rotateReportPhoto() {
   const imgs = e.objs.filter(o => o.type === 'image' && o.base);
   if (!imgs.length) return;
   checkpoint();
-  const [pw, ph] = PAGE, colW = (pw - 2 * M - SBS_GAP) / 2;
+  const pw = e.blank?.w || PAGE[0], ph = e.blank?.h || PAGE[1], colW = (pw - 2 * M - SBS_GAP) / 2;
   for (const bo of imgs) {
     const a = S.assets.get(bo.asset); if (!a) continue;
     const im = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = a.url; }).catch(() => null);
@@ -128,10 +143,10 @@ async function rotateReportPhoto() {
     bo.asset = na.id;
     const [x0, y0, x1, y1] = bo.rect, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, top = y1;
     if (e.sideBySide) {
-      const maxH = Math.round(ph * 0.54), k = Math.min(colW / na.w, maxH / na.h), iw = na.w * k, ih = na.h * k;
+      const k = Math.min(colW / na.w, SBS_MAX_H / na.h), iw = na.w * k, ih = na.h * k;
       const slot = bo.sbsSlot ?? (cx < pw / 2 ? 0 : 1);
       const colX = M + slot * (colW + SBS_GAP);
-      const ix = colX + (colW - iw) / 2, iy = Math.max(M + 60, cy - ih / 2);
+      const ix = colX + (colW - iw) / 2, iy = (ph - M - SBS_MAX_H) + (SBS_MAX_H - ih) / 2;
       bo.rect = [ix, iy, ix + iw, iy + ih];
     } else {
       const maxW = pw - 2 * M, maxH = Math.max(y1 - y0, imgs.length > 1 ? 260 : Math.round(ph * 0.62));
@@ -225,14 +240,19 @@ function pairExistingPage(idx, secondAsset, extraAssets = []) {
   const firstAsset = baseImg && S.assets.get(baseImg.asset);
   if (!firstAsset) return;
   const prevDesc = orig.objs.find(o => o.description);
+  const markups = orig.objs.filter(o => !o.base && !o.description && !o.reportFooter);
   checkpoint();
   const sbs = sideBySidePage(firstAsset, secondAsset, prevDesc);
+  const newLeftImg = sbs.objs.find(o => o.type === 'image' && o.base && o.sbsSlot === 0);
+  if (newLeftImg && markups.length) {
+    for (const m of markups) sbs.objs.push(remapMarkup(m, baseImg.rect, newLeftImg.rect));
+  }
   S.pages.splice(idx, 1, sbs);
   if (extraAssets.length) S.pages.splice(idx + 1, 0, ...makePhotoPages(extraAssets));
   syncReportFooters();
   S.dirty = true; updateChrome();
   setTimeout(() => scrollToPage(idx), 60);
-  toast('Paired side-by-side on one page.');
+  toast('Split this page side-by-side (Landscape Letter) — each photo has its own description.');
 }
 function appendPhotos(assets, asSideBySide = false) {
   checkpoint();
@@ -243,9 +263,9 @@ function appendPhotos(assets, asSideBySide = false) {
   S.dirty = true; updateChrome();
   setTimeout(() => scrollToPage(at), 60);
   if (asSideBySide && assets.length === 1) {
-    toast('Left photo added — tap "+2nd" in Overview to add the right comparison photo.');
+    toast('Left photo added — tap Side-by-side again to add the right photo.');
   } else {
-    toast(asSideBySide ? `${added.length} side-by-side page${added.length > 1 ? 's' : ''} added.` : `${added.length} page${added.length > 1 ? 's' : ''} added.`);
+    toast(asSideBySide ? `${added.length} Landscape side-by-side page${added.length > 1 ? 's' : ''} added.` : `${added.length} page${added.length > 1 ? 's' : ''} added.`);
   }
 }
 
@@ -258,7 +278,13 @@ export function buildReportBar() {
     if (!t.startsWith('@')) b.setAttribute('aria-pressed', 'false');
     b.onclick = () => {
       if (t === '@photo') { commitInline(); triggerPhotoPick('normal'); return; }
-      if (t === '@sbs') { commitInline(); triggerPhotoPick('sidebyside'); return; }
+      if (t === '@sbs') {
+        commitInline();
+        const cur = S.pages[V.current];
+        const canSplitCur = cur?.report === 'photo' && cur.objs.filter(o => o.type === 'image' && o.base).length === 1;
+        triggerPhotoPick(canSplitCur ? 'pair' : 'sidebyside', canSplitCur ? V.current : -1, false);
+        return;
+      }
       if (t === '@overview') { commitInline(); openPageList(); return; }
       if (t === '@camera') { commitInline(); camera(); return; }
       if (t === '@pdf') { commitInline(); openSave(); return; }
@@ -284,7 +310,7 @@ export function buildReportNav() {
     el('button', { type: 'button', class: 'rn', 'data-act': 'prev', 'aria-label': 'Previous page', html: icon('left'), onclick: () => go(-1) }),
     el('button', { type: 'button', class: 'rn-lab', 'data-act': 'pages', 'aria-label': 'Report overview', onclick: () => openPageList() }),
     el('button', { type: 'button', class: 'rn', 'data-act': 'next', 'aria-label': 'Next page', html: icon('right'), onclick: () => go(1) }),
-    el('button', { type: 'button', class: 'rn', 'data-act': 'rot-photo', title: 'Rotate photo 90°', 'aria-label': 'Rotate photo 90 degrees', html: icon('rotR'), hidden: '', onclick: () => rotateReportPhoto() }));
+    el('button', { type: 'button', class: 'rn', 'data-act': 'rot-photo', title: 'Rotate photo 90°', 'aria-label': 'Rotate photo 90 degrees', html: icon('rotr'), hidden: '', onclick: () => rotateReportPhoto() }));
   updateReportNav();
 }
 export function updateReportNav() {
