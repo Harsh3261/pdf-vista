@@ -1,4 +1,4 @@
-@import url('fonts.css?v=1.6.4');
+@import url('fonts.css?v=1.6.5');
 :root {
   /* PDF Vista — Obsidian Carbon & Burnished Copper (Dark; every text ≥ 4.5:1) */
   --bg: #0d0d10; --panel: #141418; --raised: #1c1c22; --raised2: #25252d; --line: #282832; --line2: #393947;
@@ -357,7 +357,8 @@ details.more summary { cursor: pointer; color: var(--muted); font-weight: 600; p
 .brand { background: none; border: 0; color: inherit; padding: 4px 6px 4px 2px; border-radius: 10px; cursor: pointer; }
 .brand:hover { background: var(--raised); }
 /* Photo Report section: one bottom bar, nothing else */
-#reportbar { grid-area: rbar; display: none; background: var(--panel); border-top: 1px solid var(--line); padding: 6px 6px calc(6px + var(--safe-b)); gap: 4px; }
+#reportbar { grid-area: rbar; display: none; background: var(--panel); border-top: 1px solid var(--line); padding: 6px 8px calc(6px + var(--safe-b)); gap: 6px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; min-width: 0; }
+#reportbar::-webkit-scrollbar { display: none; }
 body.report-mode #reportbar { display: flex; }
 body.report-mode #tabs, body.report-mode #stripWrap, body.report-mode #toolstrip, body.report-mode #tray { display: none !important; }
 body.report-mode #app { grid-template-rows: var(--top-h) auto 1fr auto auto !important; grid-template-areas: "top" "rnav" "main" "prop" "rbar" !important; }
@@ -386,6 +387,10 @@ body.report-mode #pageInd, body.report-mode #zoomPill .zsep { display: none; }
 .rb svg { width: 24px; height: 24px; }
 .rb[aria-pressed="true"] { background: rgba(var(--accent-rgb), .18); border-color: rgba(var(--accent-rgb), .7); }
 .rb.primary { background: var(--accent); color: var(--accent-ink); }
+@media (max-width: 899px) {
+  #reportbar .rb { flex: 0 0 auto; min-width: 60px; padding: 6px 8px; white-space: nowrap; }
+  #reportbar .rb.primary { position: sticky; right: 0; z-index: 2; padding: 6px 12px; box-shadow: -10px 0 14px var(--panel); }
+}
 @media (min-width: 900px) { #reportbar { justify-content: center; } .rb { flex: 0 0 110px; } }
 body.kb #reportbar { display: none !important; }
 
