@@ -2,10 +2,10 @@
 // pieces of a line set apart (table cells, label … value) go into columns found from where the page's multi-part
 // rows line up – so tables land cell for cell. Numbers become real numbers (1,250.50 → 1250.5; (3.20) → −3.2;
 // 12.5 % → 12.5; $1,200 → 1200), bold lines stay bold. Pictures, drawings and colours are not carried over.
-import { pdfjsLib, PDFJS_OPTS } from './lib.js?v=1.5.9';
-import { linesFromContent } from './state.js?v=1.5.9';
-import { identifyFont } from './fontid.js?v=1.5.9';
-import { makeXlsx, S_BOLD, decStyle } from './xlsx.js?v=1.5.9';
+import { pdfjsLib, PDFJS_OPTS } from './lib.js?v=1.6.0';
+import { linesFromContent } from './state.js?v=1.6.0';
+import { identifyFont } from './fontid.js?v=1.6.0';
+import { makeXlsx, S_BOLD, decStyle } from './xlsx.js?v=1.6.0';
 
 // a cell's text → a number when it is one
 // alone: the only piece on its line (not a table cell) – a number in brackets there is a reference dimension on a drawing,
@@ -96,6 +96,7 @@ export async function pdfToXlsx(pdfBytes, { onProgress } = {}) {
   try {
     for (let pn = 1; pn <= pdf.numPages; pn++) {
       onProgress?.(`Page ${pn} of ${pdf.numPages}…`);
+      if (pn % 4 === 0) await new Promise(r => setTimeout(r, 0));
       const page = await pdf.getPage(pn);
       await page.getOperatorList(); // its fonts (bold / regular)
       const lines = linesFromContent(await page.getTextContent()).filter(L => L.angle === 0 && L.str.trim());

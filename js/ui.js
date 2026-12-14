@@ -1,6 +1,6 @@
 // Small UI primitives: sheet, toast, busy overlay, modal, form controls.
-import { $, el, isIOS, isTouch, canShareFiles, shareFile, download, fmtBytes } from './lib.js?v=1.5.9';
-import { icon } from './icons.js?v=1.5.9';
+import { $, el, isIOS, isTouch, canShareFiles, shareFile, download, fmtBytes } from './lib.js?v=1.6.0';
+import { icon } from './icons.js?v=1.6.0';
 
 let sheetClose = null, sheetHome = null;
 export function openSheet(title, build, opts = {}) {
@@ -69,14 +69,18 @@ let job = null;
 export function stoppable(msg) {
   job = { stopped: false }; const me = job, b = $('#busyStop');
   b.hidden = false; b.disabled = false; b.textContent = 'Stop';
-  b.onclick = () => { if (job !== me) return; me.stopped = true; b.disabled = true; b.textContent = 'Stopping…'; $('#busyMsg').textContent = 'Stopping…'; };
+  const stopNow = () => { if (job !== me) return; me.stopped = true; b.disabled = true; b.textContent = 'Stopping…'; $('#busyMsg').textContent = 'Stopping…'; };
+  b.onclick = stopNow;
+  const onKey = (e) => { if (e.key === 'Escape' && job === me) { e.preventDefault(); stopNow(); } };
+  me._cleanup = () => document.removeEventListener('keydown', onKey);
+  document.addEventListener('keydown', onKey);
   busy(msg);
   return me;
 }
 export const isStopped = (e) => e?.name === 'Stopped';
 export function busy(msg) {
   if (msg && job?.stopped) throw new Stopped();
-  if (!msg) { job = null; const b = $('#busyStop'); if (b) b.hidden = true; }
+  if (!msg) { job?._cleanup?.(); job = null; const b = $('#busyStop'); if (b) b.hidden = true; }
   if (!(msg && job?.stopped)) $('#busyMsg').textContent = msg || 'Working…';
   $('#busy').hidden = !msg;
 }
