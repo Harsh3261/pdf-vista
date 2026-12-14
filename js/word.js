@@ -2,9 +2,9 @@
 // footers) and laid out into real PDF pages with real, searchable text in the bundled fonts that match Word's
 // (Calibri → Carlito, Cambria → Caladea, Arial → Arimo …). The other way, a PDF's lines are gathered into paragraphs
 // (size, bold / italic, alignment, the font's name) and written as a .docx; pages that are pictures go in as pictures.
-import { PL, fontkit, makeZip } from './lib.js?v=1.5.7';
-import { identifyFont } from './fontid.js?v=1.5.7';
-import { textRunsFor } from './save.js?v=1.5.7';
+import { PL, fontkit, makeZip } from './lib.js?v=1.5.8';
+import { identifyFont } from './fontid.js?v=1.5.8';
+import { textRunsFor } from './save.js?v=1.5.8';
 
 // ---------- zip ----------
 export async function readZip(bytes) {
@@ -466,7 +466,7 @@ async function imageOf(page, id) {
 }
 // the pictures a page paints, with where they land (page space, y up); and the boxes of its lines / rules
 async function pageGraphics(page) {
-  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.5.7');
+  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.5.8');
   const ol = await page.getOperatorList(), out = [], paths = [];
   let m = [1, 0, 0, 1, 0, 0]; const stack = [];
   const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
@@ -622,10 +622,11 @@ async function lineColours(page, lines) {
   return out;
 }
 export async function pdfToDocx(pdfBytes, { onProgress } = {}) {
-  const { pdfjsLib, PDFJS_OPTS } = await import('./lib.js?v=1.5.7');
-  const { linesFromContent } = await import('./state.js?v=1.5.7');
+  const { pdfjsLib, PDFJS_OPTS } = await import('./lib.js?v=1.5.8');
+  const { linesFromContent } = await import('./state.js?v=1.5.8');
   const pdf = await pdfjsLib.getDocument({ ...PDFJS_OPTS, data: pdfBytes.slice() }).promise;
-  const media = [], warnings = [], body = [];
+  const media = [], warnings = [], body = [], extLinks = new Map();
+  const linkRelId = (url) => { if (!extLinks.has(url)) extLinks.set(url, `rIdLink${extLinks.size + 1}`); return extLinks.get(url); };
   const listRuns = { nextNumId: 2, numDefs: [] };
   let first = { w: 612, h: 792 }, tables = 0, positioned = 0;
   try {
@@ -634,6 +635,7 @@ export async function pdfToDocx(pdfBytes, { onProgress } = {}) {
       const page = await pdf.getPage(pn);
       const [vx0, vy0, vx1, vy1] = page.view, PW = vx1 - vx0, PH = vy1 - vy0; if (pn === 1) first = { w: PW, h: PH };
       const { images: images0, paths } = await pageGraphics(page);
+      const pageLinks = (await page.getAnnotations().catch(() => [])).filter(a => a.subtype === 'Link' && a.url && a.rect?.length === 4).map(a => ({ url: a.url, rect: [Math.min(a.rect[0], a.rect[2]), Math.min(a.rect[1], a.rect[3]), Math.max(a.rect[0], a.rect[2]), Math.max(a.rect[1], a.rect[3])] }));
       const lines0 = linesFromContent(await page.getTextContent()).filter(L => L.angle === 0 && L.str.trim());
       // drawings → pictures of those parts of the page (their words in them); the pictures inside them go with them
       const figs = figuresOf(paths, lines0, PW, PH, vx0, vy0);
@@ -657,7 +659,12 @@ export async function pdfToDocx(pdfBytes, { onProgress } = {}) {
           return ov >= Math.min(x1 - x0, b[2] - b[0]) * 0.65 && (b[2] - b[0]) <= Math.max(L.w + 18, (x1 - x0) * 1.3);
         });
       };
-      // a line → styled runs (each piece in its own font: bold words, italic, underline, a bullet in Symbol …)
+      const linkAt = (it, L) => {
+        if (!pageLinks.length || !it.str.trim()) return null;
+        const cx = it.x + (it.w || 0) / 2, cy = L.y + (it.size || L.size || 10) * 0.3;
+        return pageLinks.find(lk => cx >= lk.rect[0] - 1 && cx <= lk.rect[2] + 1 && cy >= lk.rect[1] - 2 && cy <= lk.rect[3] + 2)?.url || null;
+      };
+      // a line → styled runs (each piece in its own font: bold words, italic, underline, hyperlinks, a bullet in Symbol …)
       const runsOf = (L) => {
         const out = []; let last = null;
         for (const it of L.items) {
@@ -665,8 +672,9 @@ export async function pdfToDocx(pdfBytes, { onProgress } = {}) {
           const v = it.sup ? 'superscript' : it.sub ? 'subscript' : '';
           const f = it.fontName ? fontOf(it.fontName) : last ? last.f : fontOf(L.fontName), size = v ? L.size : it.size || L.size, t = fixSym(it.str);
           const u = !!it.str.trim() && isUnderlined(it, L);
-          if (last && last.f === f && Math.abs(last.size - size) < 0.3 && last.v === v && !!last.u === u) last.t += t;
-          else { last = { t, f, size, v, u, c: L.colour || null }; out.push(last); }
+          const href = linkAt(it, L);
+          if (last && last.f === f && Math.abs(last.size - size) < 0.3 && last.v === v && !!last.u === u && (last.href || null) === href) last.t += t;
+          else { last = { t, f, size, v, u, href, c: L.colour || null }; out.push(last); }
         }
         return out;
       };
@@ -794,8 +802,11 @@ export async function pdfToDocx(pdfBytes, { onProgress } = {}) {
         }
         for (const p of paras) if (p.kind === 'para') p.heading = detectHeading(p);
       }
-      const rpr = (r) => `<w:rPr><w:rFonts w:ascii="${esc(r.f.font)}" w:hAnsi="${esc(r.f.font)}" w:cs="${esc(r.f.font)}"/>${r.f.bold ? '<w:b/>' : ''}${r.f.italic ? '<w:i/>' : ''}${r.c ? `<w:color w:val="${r.c}"/>` : ''}${r.sp ? `<w:spacing w:val="${r.sp}"/>` : ''}${r.sc ? `<w:w w:val="${r.sc}"/>` : ''}<w:sz w:val="${Math.round(r.size * 2)}"/><w:szCs w:val="${Math.round(r.size * 2)}"/>${r.u ? '<w:u w:val="single"/>' : ''}${r.v ? `<w:vertAlign w:val="${r.v}"/>` : ''}</w:rPr>`; // (OOXML schema order: rFonts, b, i, color, spacing, w, sz, szCs, u, vertAlign)
-      const runsXml = (runs) => runs.map(r => r.t.split('\t').map((t, k) => (k ? `<w:r>${rpr(r)}<w:tab/></w:r>` : '') + (t ? `<w:r>${rpr(r)}<w:t xml:space="preserve">${esc(t)}</w:t></w:r>` : '')).join('')).join('');
+      const rpr = (r) => `<w:rPr><w:rFonts w:ascii="${esc(r.f.font)}" w:hAnsi="${esc(r.f.font)}" w:cs="${esc(r.f.font)}"/>${r.f.bold ? '<w:b/>' : ''}${r.f.italic ? '<w:i/>' : ''}${r.c ? `<w:color w:val="${r.c}"/>` : r.href ? '<w:color w:val="0563C1"/>' : ''}${r.sp ? `<w:spacing w:val="${r.sp}"/>` : ''}${r.sc ? `<w:w w:val="${r.sc}"/>` : ''}<w:sz w:val="${Math.round(r.size * 2)}"/><w:szCs w:val="${Math.round(r.size * 2)}"/>${r.u || r.href ? '<w:u w:val="single"/>' : ''}${r.v ? `<w:vertAlign w:val="${r.v}"/>` : ''}</w:rPr>`; // (OOXML schema order: rFonts, b, i, color, spacing, w, sz, szCs, u, vertAlign)
+      const runsXml = (runs) => runs.map(r => {
+        const inner = r.t.split('\t').map((t, k) => (k ? `<w:r>${rpr(r)}<w:tab/></w:r>` : '') + (t ? `<w:r>${rpr(r)}<w:t xml:space="preserve">${esc(t)}</w:t></w:r>` : '')).join('');
+        return r.href && inner ? `<w:hyperlink r:id="${linkRelId(r.href)}">${inner}</w:hyperlink>` : inner;
+      }).join('');
       // a row with dot leaders (a contents page, a price list – 2.46.9): each run of dots becomes a tab with a dot leader
       // to where the next text starts (the last one right-aligned when it ends the row), so the columns stay lined up
       // whatever font Word shows it in – literal dots in a wider font ran over and wrapped the whole table
@@ -943,11 +954,13 @@ export async function pdfToDocx(pdfBytes, { onProgress } = {}) {
           const B = ruled ? '<w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(k => `<w:${k} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('') + '</w:tblBorders>' : '';
           if (before > 2) body.push(`<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="${Math.max(20, Math.round(before * 20))}" w:lineRule="exact"/></w:pPr></w:p>`);
           let xml = `<w:tbl><w:tblPr><w:tblW w:w="${Math.round(widths.reduce((a, b) => a + b, 0) * 20)}" w:type="dxa"/><w:tblInd w:w="${Math.round(Math.max(0, x0 - left) * 20)}" w:type="dxa"/>${B}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w => `<w:gridCol w:w="${Math.round(w * 20)}"/>`).join('')}</w:tblGrid>`;
-          for (const r of p.rows) {
-            xml += '<w:tr>';
+          const hasHeader = p.rows.length >= 2 && p.rows[0].segs.every(s => s.bold) && p.rows.slice(1).some(r => r.segs.some(s => !s.bold));
+          for (const [ri, r] of p.rows.entries()) {
+            const isHdr = hasHeader && ri === 0;
+            xml += `<w:tr>${isHdr ? '<w:trPr><w:tblHeader/></w:trPr>' : ''}`;
             const cells = cols.map(() => []);
             for (const sgt of r.segs) { let k = 0; for (let c = 0; c < cols.length; c++) if (sgt.x >= cols[c] - 6) k = c; cells[k].push(sgt); }
-            cells.forEach((cs, k) => { xml += `<w:tc><w:tcPr><w:tcW w:w="${Math.round(widths[k] * 20)}" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>${cs.map(sgt => runsXml(runsOf(sgt.L))).join('<w:r><w:t xml:space="preserve"> </w:t></w:r>')}</w:p></w:tc>`; });
+            cells.forEach((cs, k) => { xml += `<w:tc><w:tcPr><w:tcW w:w="${Math.round(widths[k] * 20)}" w:type="dxa"/>${isHdr ? '<w:shd w:val="clear" w:color="auto" w:fill="F2F2F2"/>' : ''}</w:tcPr><w:p><w:pPr><w:spacing w:before="0" w:after="0"/></w:pPr>${cs.map(sgt => runsXml(runsOf(sgt.L))).join('<w:r><w:t xml:space="preserve"> </w:t></w:r>')}</w:p></w:tc>`; });
             xml += '</w:tr>';
           }
           body.push(xml + '</w:tbl>'); prevBottom = p.bottom; continue;
@@ -999,7 +1012,7 @@ export async function pdfToDocx(pdfBytes, { onProgress } = {}) {
     { name: '[Content_Types].xml', bytes: enc.encode(X + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>') },
     { name: '_rels/.rels', bytes: enc.encode(X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>') },
     { name: 'docProps/core.xml', bytes: enc.encode(X + `<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:creator>PDF Vista</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</dcterms:created></cp:coreProperties>`) },
-    { name: 'word/_rels/document.xml.rels', bytes: enc.encode(X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdNumbering" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>' + media.map((_, i) => `<Relationship Id="rIdImg${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image${i + 1}.${extOf(media[i])}"/>`).join('') + '</Relationships>') },
+    { name: 'word/_rels/document.xml.rels', bytes: enc.encode(X + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rIdNumbering" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>' + [...extLinks.entries()].map(([url, rid]) => `<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink" Target="${esc(url)}" TargetMode="External"/>`).join('') + media.map((_, i) => `<Relationship Id="rIdImg${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/image${i + 1}.${extOf(media[i])}"/>`).join('') + '</Relationships>') },
     { name: 'word/styles.xml', bytes: enc.encode(X + stylesXml) },
     { name: 'word/numbering.xml', bytes: enc.encode(X + numberingXml) },
     { name: 'word/document.xml', bytes: enc.encode(X + `<w:document ${NS}><w:body>${body.join('')}${sect}</w:body></w:document>`) },

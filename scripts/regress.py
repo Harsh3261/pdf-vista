@@ -276,6 +276,12 @@ with sync_playwright() as p:
       pg.drawText('350 bar', {{ x: 250, y: 510, size: 11, font: helv }});
       for (const y of [545, 523, 503]) pg.drawLine({{ start: {{ x: 72, y }}, end: {{ x: 360, y }}, thickness: 0.6 }});
       for (const x of [72, 240, 360]) pg.drawLine({{ start: {{ x, y: 503 }}, end: {{ x, y: 545 }}, thickness: 0.6 }});
+      pg.drawText('Visit Example', {{ x: 72, y: 470, size: 11, font: helv }});
+      const linkAnn = doc.context.register(doc.context.obj({{
+        Type: 'Annot', Subtype: 'Link', Rect: [70, 466, 150, 482], Border: [0, 0, 0],
+        A: {{ Type: 'Action', S: 'URI', URI: PL.PDFString.of('https://example.com') }}
+      }}));
+      pg.node.set(PL.PDFName.of('Annots'), doc.context.obj([linkAnn]));
       const out = await pdfToDocx(await doc.save());
       const ab = new Uint8Array(await out.blob.arrayBuffer());
       let bin = ''; for (let i = 0; i < ab.length; i += 8192) bin += String.fromCharCode(...ab.subarray(i, i + 8192));
@@ -284,6 +290,7 @@ with sync_playwright() as p:
     zf = zipfile.ZipFile(io.BytesIO(base64.b64decode(w_b64)))
     doc_xml = zf.read('word/document.xml').decode('utf-8')
     styles_xml = zf.read('word/styles.xml').decode('utf-8')
+    rels_xml = zf.read('word/_rels/document.xml.rels').decode('utf-8')
     wc = {
         'num_xml': 'word/numbering.xml' in zf.namelist(),
         'h1': 'w:pStyle w:val="Heading1"' in doc_xml and 'w:styleId="Heading1"' in styles_xml,
@@ -292,7 +299,8 @@ with sync_playwright() as p:
         'ilvl1': '<w:ilvl w:val="1"/>' in doc_xml,
         'number': '<w:numId w:val="2"/>' in doc_xml and '1. First numbered' not in doc_xml,
         'underline': '<w:u w:val="single"/>' in doc_xml,
-        'table': '<w:tbl>' in doc_xml,
+        'table_hdr': '<w:tbl>' in doc_xml and '<w:tblHeader/>' in doc_xml and 'w:fill="F2F2F2"' in doc_xml,
+        'hyperlink': '<w:hyperlink r:id="rIdLink1">' in doc_xml and 'Target="https://example.com' in rels_xml,
     }
     results['word_structure'] = (all(wc.values()), str(wc))
     pg_w.close()
