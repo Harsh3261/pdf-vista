@@ -1,9 +1,9 @@
 // Page views: layout, lazy rendering, overlays (objects, search hits, selection, form widgets, text-edit boxes), zoom.
-import { pdfjsLib, svgEl, el, clamp, debounce, frame, isIOS, isTouch, freeCanvas, isPhotoPage, accentColor } from './lib.js?v=1.6.3';
-import { drawMarks } from './marks.js?v=1.6.3';
-import * as IsirData from './isirdata.js?v=1.6.3';
-import { S, pageMeta, viewport, pageAnnots, textLines, ocrLines, srcById, effRot } from './state.js?v=1.6.3';
-import { drawObj, drawCovers, ensureDefs, objBBox, RESIZABLE, setHitPad, setPageBox, setSelectedId } from './objects.js?v=1.6.3';
+import { pdfjsLib, svgEl, el, clamp, debounce, frame, isIOS, isTouch, freeCanvas, isPhotoPage, accentColor } from './lib.js?v=1.6.4';
+import { drawMarks } from './marks.js?v=1.6.4';
+import * as IsirData from './isirdata.js?v=1.6.4';
+import { S, pageMeta, viewport, pageAnnots, textLines, ocrLines, srcById, effRot } from './state.js?v=1.6.4';
+import { drawObj, drawCovers, ensureDefs, objBBox, RESIZABLE, setHitPad, setPageBox, setSelectedId } from './objects.js?v=1.6.4';
 const COARSE = window.matchMedia('(pointer:coarse)').matches;
 
 export const V = {
@@ -413,11 +413,14 @@ export async function layoutAll() {
   // the zoom up so the other pages overflowed the screen and the cropped page sat half off to the side
   if (V.fit && S.pages.length) {
     const metas = await Promise.all(S.pages.map(e => pageMeta(e)));
-    const W = V.scroller.clientWidth - 24, H = V.scroller.clientHeight - 24;
+    const pad = window.innerWidth < 640 ? 16 : 24;
+    const W = Math.max(120, Math.min(V.scroller.clientWidth || window.innerWidth, window.innerWidth) - pad);
+    const H = Math.max(120, (V.scroller.clientHeight || window.innerHeight) - 24);
     let z = Infinity;
     S.pages.forEach((e, i) => { const vp = viewport(e, metas[i], 1, V.tool === 'crop'); z = Math.min(z, V.fit === 'page' ? Math.min(W / vp.width, H / vp.height) : W / vp.width); });
     if (V.fit === 'width' && window.innerWidth >= 900) z = Math.min(z, 1.5);
     if (isFinite(z)) V.zoom = clamp(z, 0.1, 8);
+    if (V.fit === 'width' && V.scroller) V.scroller.scrollLeft = 0;
   }
   for (const e of S.pages) { const pv = V.views.get(e.key); if (pv) await pv.layout(); }
   V.hooks.laidOut?.(); // zoom indicator etc. always match what is on screen

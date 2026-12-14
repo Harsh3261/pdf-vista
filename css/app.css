@@ -1,4 +1,4 @@
-@import url('fonts.css?v=1.6.3');
+@import url('fonts.css?v=1.6.4');
 :root {
   /* PDF Vista — Obsidian Carbon & Burnished Copper (Dark; every text ≥ 4.5:1) */
   --bg: #0d0d10; --panel: #141418; --raised: #1c1c22; --raised2: #25252d; --line: #282832; --line2: #393947;
@@ -902,3 +902,25 @@ body.night-pages .page { filter: invert(.91) hue-rotate(180deg) contrast(.96); }
 .upd-toast { position: fixed; right: 16px; bottom: max(18px, calc(env(safe-area-inset-bottom) + 14px)); z-index: 410; display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 999px; background: var(--panel); border: 1px solid var(--accent); color: var(--text); box-shadow: 0 10px 30px rgba(0,0,0,.42); font: 600 13px var(--font); animation: vistaPop .18s ease-out; }
 .upd-toast .upd-msg { white-space: nowrap; }
 @media (max-width: 600px) { .upd-toast { left: 12px; right: 12px; justify-content: space-between; bottom: max(76px, calc(env(safe-area-inset-bottom) + 70px)); } }
+/* Mobile UI polish (v1.6.4): decluttered top bar, clean propbar without clipped prose hints, PWA safe-area */
+@media (max-width: 899px) {
+  #btnSidebar { display: none !important; }
+  #tabs { padding-bottom: var(--safe-b); }
+}
+@media (max-width: 640px) {
+  #propbar .info.idle-hint { display: none; }
+}
+@media (max-width: 520px) {
+  body.has-doc #btnTheme { display: none !important; }
+}
+/* Desktop UI polish (v1.6.4): active-tool mode pill & full-window drag-and-drop overlay */
+.mode-pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--accent); background: var(--sel-bg); color: var(--sel-fg); font: 600 12px var(--font); white-space: nowrap; flex: none; cursor: pointer; }
+.mode-pill[hidden] { display: none; }
+.mode-pill .mp-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.mode-pill .mp-x { opacity: .7; font-size: 14px; line-height: 1; margin-left: 2px; }
+@media (max-width: 899px) { .mode-pill { display: none !important; } }
+.drop-overlay { position: fixed; inset: 0; z-index: 500; background: rgba(13, 13, 16, .68); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); display: grid; place-items: center; pointer-events: none; }
+.drop-overlay[hidden] { display: none; }
+.drop-card { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 28px 40px; border-radius: 20px; border: 2px dashed var(--accent); background: var(--panel); color: var(--ink); box-shadow: 0 18px 48px rgba(0, 0, 0, .5); }
+.drop-card strong { font-size: 18px; }
+.drop-card span { font-size: 13px; color: var(--muted); }
