@@ -2,15 +2,15 @@
 // video several times a second; when the page holds still it is captured on its own, straightened and cleaned, and the
 // camera waits for the next page (a page that changed, or one brought back after the view lost it). Shutter, Auto on/off
 // and Retake work by hand; the phone's own camera app and the photo library stay one tap away.
-import { $, el, svgEl, isIOS, freeCanvas } from './lib.js?v=1.6.0';
-import { S, emit } from './state.js?v=1.6.0';
-import { toast } from './ui.js?v=1.6.0';
-import { icon } from './icons.js?v=1.6.0';
-import { showEmpty, updateChrome } from './app.js?v=1.6.0';
-import { scrollToPage } from './viewer.js?v=1.6.0';
-import { detectQuad, refineQuad, orderQuad, outSize, warp, straighten, pushScanPage, prefs, MODES, enhance, sharpness, lightOf, lookControls, turnImage, rememberLook, loupe, OUT_SIDE, addScanned, scanKind, kindControls, spreadQuad, readScans, reapplyFilterToPages } from './scan.js?v=1.6.0';
-import * as Report from './report.js?v=1.6.0';
-import * as Ocr from './ocr.js?v=1.6.0';
+import { $, el, svgEl, isIOS, freeCanvas } from './lib.js?v=1.6.1';
+import { S, emit } from './state.js?v=1.6.1';
+import { toast } from './ui.js?v=1.6.1';
+import { icon } from './icons.js?v=1.6.1';
+import { showEmpty, updateChrome } from './app.js?v=1.6.1';
+import { scrollToPage } from './viewer.js?v=1.6.1';
+import { detectQuad, refineQuad, orderQuad, outSize, warp, straighten, pushScanPage, prefs, MODES, enhance, sharpness, lightOf, lookControls, turnImage, rememberLook, loupe, OUT_SIDE, addScanned, scanKind, kindControls, spreadQuad, readScans, reapplyFilterToPages, SCAN_QUALITIES, scanQuality } from './scan.js?v=1.6.1';
+import * as Report from './report.js?v=1.6.1';
+import * as Ocr from './ocr.js?v=1.6.1';
 
 const DETECT = 400;     // long side (px) of the frame copy the outline is traced on
 const STILL_MS = 900;   // the page must hold still this long before an automatic capture
@@ -657,16 +657,26 @@ function openSessionTray() {
   if (c.trayBox) return;
   clearTimeout(c.timer); c.timer = 0;
   let batchMode = prefs.mode || 'autocolor';
+  let batchQual = scanQuality().id;
 
   const grid = el('div', { class: 'cam-tray-grid', 'data-cam-tray': 'grid' });
   const titleEl = el('div', { class: 'cam-review-top' });
-  const applyBtn = el('button', { type: 'button', class: 'cam-chip big', 'data-act': 'tray-apply-all', text: 'Apply filter to all' });
+  const applyBtn = el('button', { type: 'button', class: 'cam-chip big', 'data-act': 'tray-apply-all', text: 'Apply to all' });
   const modeBar = el('div', { class: 'cam-modes cam-tray-modes' },
     ...MODES.map(([id, label]) => el('button', {
       type: 'button', class: 'cam-chip', 'data-tray-mode': id, 'aria-pressed': String(id === batchMode), text: label,
       onclick: () => {
         batchMode = id;
         modeBar.querySelectorAll('[data-tray-mode]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.trayMode === id)));
+      }
+    }))
+  );
+  const qualBar = el('div', { class: 'cam-modes cam-tray-modes', role: 'group', 'aria-label': 'Scan quality' },
+    ...SCAN_QUALITIES.map(([id, label]) => el('button', {
+      type: 'button', class: 'cam-chip', 'data-tray-qual': id, 'aria-pressed': String(id === batchQual), text: label,
+      onclick: () => {
+        batchQual = id; scanQuality(id);
+        qualBar.querySelectorAll('[data-tray-qual]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.trayQual === id)));
       }
     }))
   );
@@ -715,18 +725,19 @@ function openSessionTray() {
     applyBtn.disabled = true; applyBtn.textContent = 'Applying…';
     try {
       const entries = c.pages.map(p => S.pages.find(e => e.key === p.key)).filter(Boolean);
-      const n = await reapplyFilterToPages(entries, batchMode);
+      const qObj = scanQuality(batchQual);
+      const n = await reapplyFilterToPages(entries, batchMode, qObj.q);
       prefs.mode = batchMode; rememberLook();
       syncThumbBadge(); render();
-      toast(`Applied ${MODES.find(m => m[0] === batchMode)?.[1] || batchMode} filter to ${n} page${n === 1 ? '' : 's'}.`);
+      toast(`Applied ${MODES.find(m => m[0] === batchMode)?.[1] || batchMode} (${qObj.label}) to ${n} page${n === 1 ? '' : 's'}.`);
     } catch (e) { toast('Could not apply filter: ' + (e.message || e), true); }
-    finally { applyBtn.disabled = false; applyBtn.textContent = 'Apply filter to all'; }
+    finally { applyBtn.disabled = false; applyBtn.textContent = 'Apply to all'; }
   };
 
   const box = el('div', { class: 'cam-tray', role: 'dialog', 'aria-label': 'Scanned pages tray' },
     titleEl,
     grid,
-    c.photo ? null : el('div', { class: 'cam-tray-filter' }, modeBar, applyBtn),
+    c.photo ? null : el('div', { class: 'cam-tray-filter' }, modeBar, qualBar, applyBtn),
     el('div', { class: 'cam-row cam-review-acts' },
       el('button', { type: 'button', class: 'cam-chip big', 'data-act': 'tray-more', text: 'Add more', onclick: () => closeSessionTray() }),
       el('button', { type: 'button', class: 'cam-chip big pri', 'data-act': 'tray-save', text: 'Save PDF', onclick: () => { closeSessionTray(); closeLive(); } }))
