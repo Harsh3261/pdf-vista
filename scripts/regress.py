@@ -357,6 +357,18 @@ with sync_playwright() as p:
     pw = pg_p.evaluate(f"async () => {{ const {{ pdfToDocx }} = await import('./js/word.js?v={VER}'); const o = await pdfToDocx(window.__pdfstudio.S.sources[0].bytes, {{}}); return {{ pages: o.pages, pageSize: o.pageSize, tables: o.tables }}; }}")
     results['parker_word'] = (pw['pages'] == 71 and 'Letter' in pw['pageSize'], str(pw))
 
+    san = pg_p.evaluate(f"""async () => {{
+      const {{ PL }} = await import('./js/lib.js?v={VER}');
+      const out = await window.__pdfstudio.save.buildPdf({{ sanitize: true }});
+      const doc = await PL.PDFDocument.load(out.bytes, {{ updateMetadata: false }});
+      return {{
+        title: doc.getTitle() || '', author: doc.getAuthor() || '',
+        creator: doc.getCreator() || '', producer: doc.getProducer() || '',
+        hasXmp: !!doc.catalog.get(PL.PDFName.of('Metadata'))
+      }};
+    }}""")
+    results['sanitize_pdf'] = (not san['title'] and not san['author'] and not san['creator'] and not san['producer'] and not san['hasXmp'], str(san))
+
     pg_p.evaluate("() => { window.__pdfstudio.viewer.scrollToPage(0); window.__pdfstudio.setTool('link'); }")
     pg_p.wait_for_timeout(400)
     hb = pg_p.evaluate("""async () => {
