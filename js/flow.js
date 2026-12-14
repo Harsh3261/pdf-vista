@@ -12,8 +12,8 @@
 //   or into the footer, is marked red. On screen a moved block is shown as the page's own picture of it, moved; when
 //   saved, the page's own drawing operators and letters are moved (exactly: nothing is redrawn).
 // Everything here is recomputed from the page as it is (no hidden state but the amounts already applied: flowDy).
-import { S, ASC, lineH, lookOf, isInert, layoutLines, layoutRich, textLines, pageMeta, effView, srcById } from './state.js?v=1.5.5';
-import { padRect, uid, PL } from './lib.js?v=1.5.5';
+import { S, ASC, lineH, lookOf, isInert, layoutLines, layoutRich, textLines, pageMeta, effView, srcById } from './state.js?v=1.5.6';
+import { padRect, uid, PL } from './lib.js?v=1.5.6';
 
 export const hooks = {}; // lineObject(pv, L) → { o } (panels.js), redraw(key), toast(msg, err)
 const ctxs = new Map(), ready = new Map(); // page key → Promise<context> / the context once known
@@ -107,7 +107,7 @@ export function pageCtx(entry) {
 }
 // every drawing on the page as a box: painted paths (rules, boxes, shapes), pictures, embedded drawings (forms)
 export async function graphics(page) {
-  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.5.5');
+  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.5.6');
   const ol = await page.getOperatorList(), out = [];
   let m = [1, 0, 0, 1, 0, 0]; const st = [];
   const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
@@ -650,21 +650,41 @@ async function pullBackSavedCarry(e, next, ctx, P) {
     const above = remaining.find(M => M.y0 > L.y1 + 2);
     if (!above || above.y0 - L.y1 > 20) effFloor = Math.max(effFloor, L.y1 + 2);
   }
-  // Measure strictly below body lines ABOVE effFloor (never below the footer!)
-  const activeBottoms = [
-    ...e.objs.filter(o => o.type === 'textedit' && !o.gone && !o.pulledBack && !o.pulledCover && (o.text || '').trim() && o.rect[1] >= effFloor - 1).map(o => o.rect[1]),
-    ...remaining.filter(L => L.y0 >= effFloor - 0.5).map(L => L.y0),
+  // Measure strictly below body lines ABOVE effFloor (never below the footer, never stale o.moved rects)
+  const bodyEntries = [
+    ...e.objs.filter(o => o.type === 'textedit' && !o.moved && !o.gone && !o.pulledBack && !o.pulledCover && (o.text || '').trim() && o.rect[1] >= effFloor - 1).map(o => ({ y0: o.rect[1], size: o.size || 10 })),
+    ...remaining.filter(L => L.y0 >= effFloor - 0.5).map(L => ({ y0: L.y0, size: L.size || 10 })),
   ];
-  const startY = (activeBottoms.length ? Math.min(...activeBottoms) : ctx.ceil) - 6;
+  let lowest = null;
+  for (const b of bodyEntries) if (!lowest || b.y0 < lowest.y0) lowest = b;
+  const firstPullSz = rec.items[0]?.size || 10;
+  // Same font size as the lowest remaining line (e.g. continuation of the same paragraph): use tight intra-paragraph line gap so the first line is never orphaned
+  const joinGap = lowest && Math.abs(lowest.size - firstPullSz) < 0.8 ? Math.max(1.2, firstPullSz * 0.18) : 5;
+  const startY = (lowest ? lowest.y0 : ctx.ceil) - joinGap;
   const availH = Math.max(0, startY - effFloor);
   if (availH < 12) return false;
   let curY = startY;
   const pulledItems = [];
   let prevTop = null;
+  // Expand any multi-line carried text block into per-line slices so partial pull-back works cleanly on dense book pages
+  const flatItems = [];
   for (const it of rec.items) {
+    const rawLines = (it.wrapW ? layoutLines(it) : (it.text || '').split('\n')).filter(s => s.trim());
+    if (rawLines.length > 1 && !it.spans?.length) {
+      const totalH = Math.max(rawLines.length * (it.size || 10) * 1.1, it.rect[3] - it.rect[1]);
+      const lh = totalH / rawLines.length;
+      for (let k = 0; k < rawLines.length; k++) {
+        const top = it.rect[3] - k * lh;
+        flatItems.push({ ...it, text: rawLines[k], wrapW: undefined, rect: [it.rect[0], top - lh, it.rect[2], top] });
+      }
+    } else {
+      flatItems.push(it);
+    }
+  }
+  for (const it of flatItems) {
     const ih = Math.max(8, it.rect[3] - it.rect[1]);
     const gap = prevTop != null ? Math.max(0, prevTop - it.rect[3]) : 0;
-    if (curY - gap - ih < effFloor + 2) break; // strictly above footer zone
+    if (curY - gap - ih < effFloor + 1) break; // strictly above footer zone
     curY -= gap;
     const nr = [it.rect[0], curY - ih, it.rect[2], curY];
     pulledItems.push({ ...it, rect: nr });
@@ -672,15 +692,15 @@ async function pullBackSavedCarry(e, next, ctx, P) {
     curY -= ih;
   }
   if (!pulledItems.length) return false;
-  const srcSlice = rec.items.slice(0, pulledItems.length);
+  const srcSlice = flatItems.slice(0, pulledItems.length);
   const coveredRect = [
     Math.min(...srcSlice.map(it => it.rect[0])) - 2,
     Math.min(...srcSlice.map(it => it.rect[1])) - 2,
     Math.max(...srcSlice.map(it => it.rect[2])) + 2,
     Math.max(...srcSlice.map(it => it.rect[3])) + 2,
   ];
-  // Remove the pulled-back lines from next using a real empty textedit so textstrip removes their PDF text operators on save
-  // AND next's flow shifts remaining content up + cascades pull-back from next+1!
+  // Remove the pulled-back lines from next using a real empty textedit (with full lineIds) so textstrip removes ALL
+  // pulled PDF text operators on save AND next's flow shifts remaining content up + cascades pull-back from next+1!
   const ctx2 = await pageCtx(next);
   const coveredLines = ctx2 ? ctx2.lines.filter(L => {
     const cy = (L.rect[1] + L.rect[3]) / 2, cx = (L.rect[0] + L.rect[2]) / 2;
@@ -690,10 +710,12 @@ async function pullBackSavedCarry(e, next, ctx, P) {
   if (coveredLines.length) {
     const avgSz = coveredLines.reduce((s, L) => s + (L.size || 10), 0) / coveredLines.length;
     const lead = coveredLines.length > 1 ? Math.abs(coveredLines[0].y - coveredLines[coveredLines.length - 1].y) / (coveredLines.length - 1) : avgSz * 1.2;
+    const covIds = coveredLines.map(L => L.id);
     next.objs.push({
       id: uid(), type: 'textedit',
-      lineId: coveredLines[0].id,
-      para: { n: coveredLines.length, ids: coveredLines.map(L => L.id) },
+      lineId: covIds[0],
+      lineIds: covIds,
+      para: { n: coveredLines.length, ids: covIds },
       orig: coveredLines.map(L => L.str).join('\n'),
       text: '',
       family: 'sans', size: +avgSz.toFixed(2), lead: +Math.max(avgSz * 1.05, lead).toFixed(2),
