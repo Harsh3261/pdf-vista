@@ -19,7 +19,7 @@
   d.documentElement.dataset.theme = l ? 'light' : 'dark'; d.querySelector('meta[name="theme-color"]').content = l ? '#f4f1ea' : '#0d0d10';
   d.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').content = l ? 'default' : 'black-translucent'; } catch (e) { } })();
 </script>
-<link rel="stylesheet" href="css/app.css?v=1.6.8">
+<link rel="stylesheet" href="css/app.css?v=1.6.9">
 </head>
 <body>
 <div id="app">
@@ -61,6 +61,7 @@
           <p class="sub">Edit, sign, OCR, compare and convert PDFs right on this device. Your files never leave it.</p>
           <div class="home-hero">
             <button type="button" class="btn primary" id="heroOpen"></button>
+            <button type="button" class="btn" id="heroLink"></button>
             <button type="button" class="btn" id="heroBlank"></button>
             <button type="button" class="btn" id="heroMerge"></button>
           </div>
@@ -115,6 +116,6 @@
 <input type="file" id="fileReport" accept="image/*" multiple hidden>
 <input type="file" id="fileScan" accept="image/*" capture="environment" hidden>
 <input type="file" id="fileScanPick" accept="image/*" hidden>
-<script type="module" src="js/app.js?v=1.6.8"></script>
+<script type="module" src="js/app.js?v=1.6.9"></script>
 </body>
 </html>
