@@ -1,16 +1,17 @@
 // Photo Report: its own section. Flow: title → add photo → mark it → description under it → add page → make PDF.
-import { $, el, uid, rectFromAnchor, baseName, isTouch } from './lib.js?v=1.6.8';
-import * as Live from './livescan.js?v=1.6.8';
+import { $, el, uid, rectFromAnchor, baseName, isTouch } from './lib.js?v=1.6.9';
+import * as Live from './livescan.js?v=1.6.9';
 // Camera: the live camera, with a check after each photo (Retake / Keep & take another / Done)
 const camera = () => { if (Live.liveSupported()) Live.openLive({ photo: true }); else $('#fileReport').click(); };
-import { S, emit, checkpoint, textBoxSize } from './state.js?v=1.6.8';
-import { V, viewFor, scrollToPage } from './viewer.js?v=1.6.8';
-import { reflowPage } from './objects.js?v=1.6.8';
-import { P, saveProps } from './tools.js?v=1.6.8';
-import { icon } from './icons.js?v=1.6.8';
-import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.6.8';
-import { fileToAsset, startDoc, showEmpty, setTool, updateChrome } from './app.js?v=1.6.8';
-import { openSave, commitInline, descFollow } from './panels.js?v=1.6.8';
+import { S, emit, checkpoint, textBoxSize } from './state.js?v=1.6.9';
+import { V, viewFor, scrollToPage } from './viewer.js?v=1.6.9';
+import { reflowPage } from './objects.js?v=1.6.9';
+import { P, saveProps } from './tools.js?v=1.6.9';
+import { icon } from './icons.js?v=1.6.9';
+import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.6.9';
+import { fileToAsset, startDoc, showEmpty, setTool, updateChrome } from './app.js?v=1.6.9';
+import { openSave, commitInline, descFollow } from './panels.js?v=1.6.9';
+import * as Remote from './remote.js?v=1.6.9';
 
 const PAGE = [612, 792]; // Letter
 const M = 36;
@@ -201,7 +202,8 @@ export function openReportStart() {
       el('div', { class: 'col' }, el('label', { text: 'Layout' }), laySeg),
       el('label', { class: 'check-row' }, fCb, el('span', { text: 'Add date, time & page number footer on photo pages' })),
       el('div', { class: 'save-actions' }, el('button', { type: 'button', class: 'btn primary big wide', 'data-act': 'first-photo', html: icon('image') + '<span>Add first photo</span>', onclick: () => { pendingTitle = t.value; pendingSummary = sm.value; triggerPhotoPick('normal'); } }),
-        el('button', { type: 'button', class: 'btn big wide', 'data-act': 'first-camera', html: icon('scan') + '<span>Take photos with the camera</span>', onclick: () => { pendingTitle = t.value; pendingSummary = sm.value; closeSheet(true); camera(); } })),
+        el('button', { type: 'button', class: 'btn big wide', 'data-act': 'first-camera', html: icon('scan') + '<span>Take photos with the camera</span>', onclick: () => { pendingTitle = t.value; pendingSummary = sm.value; closeSheet(true); camera(); } }),
+        el('button', { type: 'button', class: 'btn big wide', 'data-act': 'first-link', html: icon('link') + '<span>Add photos from Link / Drive</span>', onclick: () => { pendingTitle = t.value; pendingSummary = sm.value; Remote.openRemoteSheet({ title: 'Add Photos from Link / Drive', accept: 'images', multiple: true, onFiles: (fs) => photosChosen(fs) }); } })),
       el('p', { class: 'hint', text: 'On a phone you can take the photo now or pick it from your library.' }));
     setTimeout(() => t.focus({ preventScroll: true }), 0);
   }, { kind: 'report-start' });
@@ -354,6 +356,7 @@ export function openPageList() {
     const quickBar = el('div', { class: 'rpages-bar' },
       el('button', { type: 'button', class: 'btn primary small', 'data-act': 'ov-add', html: icon('image') + '<span>+ Add photo</span>', onclick: () => triggerPhotoPick('normal', -1, true) }),
       el('button', { type: 'button', class: 'btn small', 'data-act': 'ov-sbs', html: icon('split') + '<span>+ Side-by-side</span>', onclick: () => triggerPhotoPick('sidebyside', -1, true) }),
+      el('button', { type: 'button', class: 'btn small', 'data-act': 'ov-link', html: icon('link') + '<span>Link / Drive</span>', onclick: () => Remote.openRemoteSheet({ title: 'Add Photos from Link / Drive', accept: 'images', multiple: true, onFiles: async (fs) => { await photosChosen(fs); openPageList(); } }) }),
       el('button', { type: 'button', class: 'btn small', 'data-act': 'ov-cam', html: icon('scan') + '<span>Camera</span>', onclick: () => { closeSheet(true); camera(); } }));
     b.append(quickBar, el('p', { class: 'hint', text: `${S.pages.length} page${S.pages.length > 1 ? 's' : ''} — tap a page to jump, "+2nd" to compare side-by-side, or × to remove.` }));
     const grid = el('div', { class: 'rpages' });

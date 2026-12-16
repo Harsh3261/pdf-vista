@@ -1,4 +1,4 @@
-@import url('fonts.css?v=1.6.8');
+@import url('fonts.css?v=1.6.9');
 :root {
   /* PDF Vista — Obsidian Carbon & Burnished Copper (Dark; every text ≥ 4.5:1) */
   --bg: #0d0d10; --panel: #141418; --raised: #1c1c22; --raised2: #25252d; --line: #282832; --line2: #393947;
@@ -394,6 +394,18 @@ body.report-mode #pageInd, body.report-mode #zoomPill .zsep { display: none; }
 .rp-act { flex: 1 1 auto; height: 26px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--line2); background: var(--bg); color: var(--text); font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 .rp-act.danger { flex: 0 0 28px; color: #ff5c5c; border-color: rgba(255, 92, 92, .35); }
 .rpages-opts { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+/* remote link / Google Drive sheet */
+.remote-err { padding: 10px 12px; border-radius: 10px; background: rgba(255, 82, 82, .12); border: 1px solid rgba(255, 82, 82, .4); font-size: 13px; line-height: 1.45; }
+.remote-err p { margin: 0; }
+.remote-help { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line2); background: var(--bg); font-size: 12.5px; color: var(--muted); }
+.remote-help summary { cursor: pointer; font-weight: 600; color: var(--text); }
+.remote-help ol { margin: 8px 0 2px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.gdrive-list { max-height: 280px; overflow: auto; border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); display: flex; flex-direction: column; }
+.gdrive-row { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-bottom: 1px solid var(--line); cursor: pointer; font-size: 13.5px; }
+.gdrive-row:last-child { border-bottom: 0; }
+.gdrive-row:hover { background: rgba(var(--accent-rgb), .08); }
+.gdrive-row .gd-name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
+.gdrive-row .gd-meta { flex: none; font-size: 11.5px; }
 .rb { flex: 1 1 0; min-width: 0; height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--text); font-size: 11.5px; font-weight: 600; }
 .rb svg { width: 24px; height: 24px; }
 .rb[aria-pressed="true"] { background: rgba(var(--accent-rgb), .18); border-color: rgba(var(--accent-rgb), .7); }
