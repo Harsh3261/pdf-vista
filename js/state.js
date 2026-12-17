@@ -1,5 +1,5 @@
 // Document model, history (undo/redo) and per-page metadata (sizes, text runs, existing annotations).
-import { pdfjsLib, PDFJS_OPTS, uid, PL } from './lib.js?v=1.6.11';
+import { pdfjsLib, PDFJS_OPTS, uid, PL } from './lib.js?v=1.6.12';
 
 export const FAMILIES = {
   sans: { label: 'Arimo (Arial / Helvetica widths)', group: 'sans', css: 'Arimo', std: ['Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'], ttf: ['LiberationSans-Regular', 'LiberationSans-Bold', 'LiberationSans-Italic', 'LiberationSans-BoldItalic'] },
@@ -145,7 +145,7 @@ function layoutLines0(o) {
 // Rich text: o.spans = [{t, b, i, c, sup, sub}] — bold, italic, colour, superscript / subscript (2.46.9) on any part of the text (descriptions; and, 2.41.2, any
 // text box or edited line/paragraph); one family and size for the box. A part whose face the family lacks (a PDF's own
 // font usually has no bold) is set in the family's look-alike, which has it.
-export const richOf = (o) => o.spans && o.spans.length ? o.spans : [{ t: o.text || '', b: !!o.bold, i: !!o.italic }];
+export const richOf = (o) => o.spans && o.spans.length ? o.spans : [{ t: o.text || '', b: !!o.bold, i: !!o.italic, ...(o.underline ? { u: true } : {}) }];
 export function segFace(o, sg) {
   const f = FAMILIES[famOf(o)], want = (sg.b ? 1 : 0) + (sg.i ? 2 : 0);
   let family = famOf(o);
@@ -155,14 +155,14 @@ export function segFace(o, sg) {
 // superscript / subscript: smaller, raised (or lowered) – the proportions word processors use
 export const SCRIPT = { k: 0.62, up: 0.34, down: 0.14 };
 export const scriptShift = (sg, size) => sg.sup ? size * SCRIPT.up : sg.sub ? -size * SCRIPT.down : 0;
-const sameStyle = (a, b) => !!a.b === !!b.b && !!a.i === !!b.i && (a.c || null) === (b.c || null) && !!a.sup === !!b.sup && !!a.sub === !!b.sub;
+const sameStyle = (a, b) => !!a.b === !!b.b && !!a.i === !!b.i && !!a.u === !!b.u && (a.c || null) === (b.c || null) && !!a.sup === !!b.sup && !!a.sub === !!b.sub;
 export function normSpans(sp) {
   const out = [];
-  for (const z of sp) { if (!z.t) continue; const l = out[out.length - 1]; if (l && sameStyle(l, z)) l.t += z.t; else out.push({ t: z.t, ...(z.b ? { b: true } : {}), ...(z.i ? { i: true } : {}), ...(z.c ? { c: z.c } : {}), ...(z.sup ? { sup: true } : z.sub ? { sub: true } : {}) }); }
+  for (const z of sp) { if (!z.t) continue; const l = out[out.length - 1]; if (l && sameStyle(l, z)) l.t += z.t; else out.push({ t: z.t, ...(z.b ? { b: true } : {}), ...(z.i ? { i: true } : {}), ...(z.u ? { u: true } : {}), ...(z.c ? { c: z.c } : {}), ...(z.sup ? { sup: true } : z.sub ? { sub: true } : {}) }); }
   return out;
 }
 // per-character styles ↔ spans
-const charsOf = (sp) => { const a = []; for (const z of sp) for (const ch of z.t) a.push({ t: ch, b: z.b, i: z.i, c: z.c, sup: z.sup, sub: z.sub }); return a; };
+const charsOf = (sp) => { const a = []; for (const z of sp) for (const ch of z.t) a.push({ t: ch, b: z.b, i: z.i, u: z.u, c: z.c, sup: z.sup, sub: z.sub }); return a; };
 // the text was typed over (old → new): what was kept keeps its style; what was typed takes the style of the letter before it
 export function spansAfterEdit(sp, oldT, newT) {
   const A = charsOf(sp), o = [...oldT], n = [...newT];
@@ -172,18 +172,18 @@ export function spansAfterEdit(sp, oldT, newT) {
   const st = A[p - 1] || A[p + (o.length - p - q)] || A[0] || {};
   // (a space typed after a superscript – “4th ” – goes back to the line, and so does what follows it)
   let scr = !!(st.sup || st.sub);
-  const mid = n.slice(p, n.length - q).map(ch => { if (/\s/.test(ch)) scr = false; return { t: ch, b: st.b, i: st.i, c: st.c, ...(scr ? { sup: st.sup, sub: st.sub } : {}) }; });
+  const mid = n.slice(p, n.length - q).map(ch => { if (/\s/.test(ch)) scr = false; return { t: ch, b: st.b, i: st.i, u: st.u, c: st.c, ...(scr ? { sup: st.sup, sub: st.sub } : {}) }; });
   return normSpans([...A.slice(0, p), ...mid, ...A.slice(o.length - q)]);
 }
-// set a style (k: 'b' | 'i' | 'c' | 'sup' | 'sub') on the characters [a, z) (code-unit offsets of the text, as a text box's selection)
+// set a style (k: 'b' | 'i' | 'u' | 'c' | 'sup' | 'sub') on the characters [a, z) (code-unit offsets of the text, as a text box's selection)
 export function styleRange(o, a, z, k, v) {
-  const text = o.text || ''; const A = charsOf(o.spans?.length ? o.spans : [{ t: text, b: !!o.bold, i: !!o.italic, c: null }]);
+  const text = o.text || ''; const A = charsOf(o.spans?.length ? o.spans : [{ t: text, b: !!o.bold, i: !!o.italic, u: !!o.underline, c: null }]);
   const other = k === 'sup' ? 'sub' : k === 'sub' ? 'sup' : null; // (one or the other)
   let u = 0; A.forEach(ch => { const s0 = u; u += ch.t.length; if (s0 >= a && s0 < z) { ch[k] = v || undefined; if (v && other) ch[other] = undefined; } });
   if (!o.spans?.length) A.forEach(ch => { ch.c = ch.c || undefined; });
   o.spans = normSpans(A);
   // the box's own style stays as its default; a single all-plain span in the box colour is no rich text at all
-  if (o.spans.length <= 1 && !o.spans.some(x => (x.c && x.c !== o.color) || x.sup || x.sub)) { const x = o.spans[0] || {}; o.bold = !!x.b; o.italic = !!x.i; delete o.spans; }
+  if (o.spans.length <= 1 && !o.spans.some(x => (x.c && x.c !== o.color) || x.sup || x.sub)) { const x = o.spans[0] || {}; o.bold = !!x.b; o.italic = !!x.i; o.underline = !!x.u; delete o.spans; }
 }
 // is the style on for all of [a, z)?
 export function styleAll(o, a, z, k) {
@@ -195,14 +195,14 @@ export function styleAll(o, a, z, k) {
 // o.wrapW, the first line indented by o.indent; each line knows if a paragraph ends there (not stretched when justified).
 export function layoutRich(o) {
   const toks = [];
-  for (const sp of richOf(o)) for (const part of sp.t.split(/(\n|\s+)/)) if (part) toks.push({ t: part, b: !!sp.b, i: !!sp.i, c: sp.c, sup: !!sp.sup, sub: !!sp.sub, nl: part === '\n' });
+  for (const sp of richOf(o)) for (const part of sp.t.split(/(\n|\s+)/)) if (part) toks.push({ t: part, b: !!sp.b, i: !!sp.i, u: !!sp.u, c: sp.c, sup: !!sp.sup, sub: !!sp.sub, nl: part === '\n' });
   const w = (t, sg) => measure(t, segFace(o, sg));
   const lines = []; let cur = [], cw = 0;
   const W = () => o.wrapW - (!lines.length && o.indent ? o.indent : 0);
   const push = (end) => {
     while (cur.length && !cur[cur.length - 1].t.trim()) { cw -= w(cur[cur.length - 1].t, cur[cur.length - 1]); cur.pop(); }
     const segs = [];
-    for (const s of cur) { const l = segs[segs.length - 1]; if (l && sameStyle(l, s)) l.t += s.t; else segs.push({ t: s.t, b: s.b, i: s.i, c: s.c, sup: s.sup, sub: s.sub }); }
+    for (const s of cur) { const l = segs[segs.length - 1]; if (l && sameStyle(l, s)) l.t += s.t; else segs.push({ t: s.t, b: s.b, i: s.i, u: s.u, c: s.c, sup: s.sup, sub: s.sub }); }
     lines.push({ segs, w: Math.max(0, cw), end }); cur = []; cw = 0;
   };
   for (const tk of toks) {
