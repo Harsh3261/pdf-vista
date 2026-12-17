@@ -54,6 +54,8 @@ Run these before every push. Both need Node, Playwright and Chrome.
 - `redactcarry.mjs` – text pushed on to the next page and then redacted is gone from the whole file, including the app's own
   `/VistaCarry` note; without redactions that note is still kept. Also: a link cannot change the Google client ID without
   asking, and the start-screen tiles are left-aligned. `node tests/redactcarry.mjs http://localhost:8080/`.
+- `e2e/` – Playwright smoke tests on the files in `samples/`, run by `.github/workflows/e2e.yml` on every push. Here: `cd tests/e2e && npm install && npx playwright test`.
+- `symbols.mjs` – every symbol of the panel typed, shown and saved with a real glyph. `scanlook.mjs` – text edited on scans, and OCR of Ø ± ° and a grainy page.
 - `functions.mjs` – function-by-function sweep, each result checked in the saved file (pdftotext / pdfinfo / pypdf /
   qpdf / pdfimages): open, blank, Photos to PDF, add text, font identification, circle/rectangle (no fill), arrow,
   freehand, stamp, highlight, sticky note, number marker, undo/redo, Fill & Sign (date, tick, signature), create + fill

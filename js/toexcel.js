@@ -2,10 +2,10 @@
 // pieces of a line set apart (table cells, label … value) go into columns found from where the page's multi-part
 // rows line up – so tables land cell for cell. Numbers become real numbers (1,250.50 → 1250.5; (3.20) → −3.2;
 // 12.5 % → 12.5; $1,200 → 1200), bold lines stay bold. Pictures, drawings and colours are not carried over.
-import { pdfjsLib, PDFJS_OPTS } from './lib.js?v=1.6.13';
-import { linesFromContent } from './state.js?v=1.6.13';
-import { identifyFont } from './fontid.js?v=1.6.13';
-import { makeXlsx, S_BOLD, decStyle } from './xlsx.js?v=1.6.13';
+import { pdfjsLib, PDFJS_OPTS } from './lib.js?v=1.7.0';
+import { linesFromContent } from './state.js?v=1.7.0';
+import { identifyFont } from './fontid.js?v=1.7.0';
+import { makeXlsx, S_BOLD, decStyle } from './xlsx.js?v=1.7.0';
 
 // a cell's text → a number when it is one
 // alone: the only piece on its line (not a table cell) – a number in brackets there is a reference dimension on a drawing,
@@ -90,7 +90,7 @@ function splitLine(L) {
   }
   return parts;
 }
-export async function pdfToXlsx(pdfBytes, { onProgress } = {}) {
+export async function pdfToXlsx(pdfBytes, { onProgress, numbers: pageNo = null } = {}) { // pageNo: the pages' own numbers when only some are exported
   const pdf = await pdfjsLib.getDocument({ ...PDFJS_OPTS, data: pdfBytes.slice() }).promise;
   const sheets = []; let cells = 0, numbers = 0, empty = 0;
   try {
@@ -100,7 +100,7 @@ export async function pdfToXlsx(pdfBytes, { onProgress } = {}) {
       const page = await pdf.getPage(pn);
       await page.getOperatorList(); // its fonts (bold / regular)
       const lines = linesFromContent(await page.getTextContent()).filter(L => L.angle === 0 && L.str.trim());
-      if (!lines.length) { empty++; sheets.push({ name: `Page ${pn}`, rows: [['(no text on this page – a picture or scan; use Searchable (OCR) first)']], widths: [60] }); page.cleanup(); continue; }
+      if (!lines.length) { empty++; sheets.push({ name: `Page ${pageNo?.[pn - 1] ?? pn}`, rows: [['(no text on this page – a picture or scan; use Searchable (OCR) first)']], widths: [60] }); page.cleanup(); continue; }
       const fcache = new Map();
       const bold = (name) => { if (!fcache.has(name)) { let fi = null; try { fi = page.commonObjs.get(name); } catch { } fcache.set(name, !!identifyFont(fi?.name || '', fi || {}, '').bold); } return fcache.get(name); };
       // rows: lines on one baseline, top to bottom
@@ -160,7 +160,7 @@ export async function pdfToXlsx(pdfBytes, { onProgress } = {}) {
         }
         out.push(finalRow);
       }
-      sheets.push({ name: `Page ${pn}`, rows: out, widths });
+      sheets.push({ name: `Page ${pageNo?.[pn - 1] ?? pn}`, rows: out, widths });
       page.cleanup();
     }
   } finally { await pdf.destroy(); }

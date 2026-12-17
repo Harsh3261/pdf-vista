@@ -1,4 +1,4 @@
-@import url('fonts.css?v=1.6.13');
+@import url('fonts.css?v=1.7.0');
 :root {
   /* PDF Vista — Obsidian Carbon & Burnished Copper (Dark; every text ≥ 4.5:1) */
   --bg: #0d0d10; --panel: #141418; --raised: #1c1c22; --raised2: #25252d; --line: #282832; --line2: #393947;
@@ -960,3 +960,18 @@ body.night-pages .page { filter: invert(.91) hue-rotate(180deg) contrast(.96); }
 .drop-card span { font-size: 13px; color: var(--muted); }
 .desc-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .desc-tag { border-color: var(--tc) !important; color: var(--tc) !important; font-weight: 700; font-size: 11px; letter-spacing: .03em; padding: 4px 10px; border-radius: 999px; }
+
+/* Symbols (1.7.0) */
+.sym-panel { position: absolute; left: 8px; right: 8px; bottom: calc(8px + var(--safe-b)); z-index: 45; max-width: 640px; margin: 0 auto; padding: 8px; background: var(--panel); color: var(--text); border: 1px solid var(--line2); border-radius: 14px; box-shadow: 0 8px 30px rgba(0, 0, 0, .28); touch-action: manipulation; }
+.sym-head { display: flex; align-items: center; gap: 6px; }
+.sym-tabs { display: flex; gap: 6px; flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.sym-tabs .tg { height: 36px; font-weight: 600; font-size: 13px; }
+.sym-row { display: flex; align-items: center; gap: 4px; margin-top: 6px; overflow-x: auto; scrollbar-width: none; }
+.sym-l { font-size: 12px; color: var(--muted); flex: none; padding: 0 4px; }
+.sym-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; margin-top: 6px; max-height: 196px; overflow-y: auto; }
+.sym { height: 44px; min-width: 44px; flex: none; border: 1px solid var(--line2); border-radius: 9px; background: var(--bg); color: inherit; font: 400 21px/1 'Arimo', 'DejaVu Sans', sans-serif; padding: 0 4px; }
+.sym:hover { border-color: var(--accent); }
+.sym:active { background: var(--accent); color: var(--accent-ink); }
+.sym:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.tg[data-act="symbols"] { font-weight: 600; font-size: 13px; }
+.sample-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

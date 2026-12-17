@@ -1,8 +1,9 @@
 // Object types, geometry ops and the SVG renderer for the page overlay.
-import { tiltFrame, svgEl, frame, rectFromAnchor, bboxOfPoints, normRect, padRect, accentColor } from './lib.js?v=1.6.13';
-import { ASC, LINE, lineH, isInert, textBoxSize, S, cssFont, layoutLines, layoutRich, segFace, measure, bLabel, SCRIPT, scriptShift } from './state.js?v=1.6.13';
-import * as SH from './shapes.js?v=1.6.13';
-import * as Measure from './measure.js?v=1.6.13';
+import { tiltFrame, svgEl, frame, rectFromAnchor, bboxOfPoints, normRect, padRect, accentColor } from './lib.js?v=1.7.0';
+import { ASC, LINE, lineH, isInert, textBoxSize, S, cssFont, layoutLines, layoutRich, segFace, measure, bLabel, SCRIPT, scriptShift } from './state.js?v=1.7.0';
+import * as ScanInk from './scanink.js?v=1.7.0';
+import * as SH from './shapes.js?v=1.7.0';
+import * as Measure from './measure.js?v=1.7.0';
 
 export const TYPE_LABEL = {
   markup: 'Text markup', ink: 'Drawing', shape: 'Shape', line: 'Line', note: 'Sticky note', stamp: 'Stamp', text: 'Text',
@@ -226,7 +227,7 @@ export function drawObj(o, g, entry, covered) {
       if (!o.coverDrawn) coverRect(o, {}, root);
     // fallthrough
     case 'text':
-      if (o.id !== S.editingId || o.spans || S.editDocked) textGroup(o, root); // (rich text shows through the editor while typed; a docked editor leaves the page to show it)
+      if (o.id !== S.editingId || o.spans || S.editDocked) { const pic = entry && o.scan ? ScanInk.picture(o, entry) : null; if (pic) for (const q of pic.pics) { const im = svgEl('image', { x: q.r[0], y: q.r[1], width: q.r[2] - q.r[0], height: q.r[3] - q.r[1], preserveAspectRatio: 'none', opacity: op, class: 'scan-look', transform: `translate(0 ${q.r[1] + q.r[3]}) scale(1 -1)`, style: 'pointer-events:none' }, root); im.setAttribute('href', q.url); } else textGroup(o, root); } // (rich text shows through the editor while typed; a docked editor leaves the page to show it)
       // a line pushed down (Flow) that no longer fits: marked on screen (never saved)
       if (o.over || o.clash) { // (marked in words too, not by colour alone)
         svgEl('rect', { x: o.rect[0] - 1, y: o.rect[1] - 1, width: o.rect[2] - o.rect[0] + 2, height: o.rect[3] - o.rect[1] + 2, fill: 'rgba(220,40,40,.08)', stroke: '#d42828', 'stroke-width': 1.2, 'stroke-dasharray': '4 3', 'vector-effect': 'non-scaling-stroke', class: 'flow-over', style: 'pointer-events:none' }, root);

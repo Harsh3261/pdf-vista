@@ -2,9 +2,9 @@
 // footers) and laid out into real PDF pages with real, searchable text in the bundled fonts that match Word's
 // (Calibri → Carlito, Cambria → Caladea, Arial → Arimo …). The other way, a PDF's lines are gathered into paragraphs
 // (size, bold / italic, alignment, the font's name) and written as a .docx; pages that are pictures go in as pictures.
-import { PL, fontkit, makeZip } from './lib.js?v=1.6.13';
-import { identifyFont } from './fontid.js?v=1.6.13';
-import { textRunsFor } from './save.js?v=1.6.13';
+import { PL, fontkit, makeZip } from './lib.js?v=1.7.0';
+import { identifyFont } from './fontid.js?v=1.7.0';
+import { textRunsFor } from './save.js?v=1.7.0';
 
 // ---------- zip ----------
 export async function readZip(bytes) {
@@ -466,7 +466,7 @@ async function imageOf(page, id) {
 }
 // the pictures a page paints, with where they land (page space, y up); and the boxes of its lines / rules
 async function pageGraphics(page) {
-  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.6.13');
+  const { OPS } = await import('../vendor/pdf.min.mjs?v=1.7.0');
   const ol = await page.getOperatorList(), out = [], paths = [];
   let m = [1, 0, 0, 1, 0, 0]; const stack = [];
   const mul = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
@@ -621,9 +621,9 @@ async function lineColours(page, lines) {
   c.width = c.height = 0;
   return out;
 }
-export async function pdfToDocx(pdfBytes, { onProgress } = {}) {
-  const { pdfjsLib, PDFJS_OPTS } = await import('./lib.js?v=1.6.13');
-  const { linesFromContent } = await import('./state.js?v=1.6.13');
+export async function pdfToDocx(pdfBytes, { onProgress, plain = false } = {}) { // plain: words, lists and tables only, in one plain font
+  const { pdfjsLib, PDFJS_OPTS } = await import('./lib.js?v=1.7.0');
+  const { linesFromContent } = await import('./state.js?v=1.7.0');
   const pdf = await pdfjsLib.getDocument({ ...PDFJS_OPTS, data: pdfBytes.slice() }).promise;
   const media = [], warnings = [], body = [], extLinks = new Map();
   const linkRelId = (url) => { if (!extLinks.has(url)) extLinks.set(url, `rIdLink${extLinks.size + 1}`); return extLinks.get(url); };
@@ -639,18 +639,19 @@ export async function pdfToDocx(pdfBytes, { onProgress } = {}) {
       const pageLinks = (await page.getAnnotations().catch(() => [])).filter(a => a.subtype === 'Link' && a.url && a.rect?.length === 4).map(a => ({ url: a.url, rect: [Math.min(a.rect[0], a.rect[2]), Math.min(a.rect[1], a.rect[3]), Math.max(a.rect[0], a.rect[2]), Math.max(a.rect[1], a.rect[3])] }));
       const lines0 = linesFromContent(await page.getTextContent()).filter(L => L.angle === 0 && L.str.trim());
       // drawings → pictures of those parts of the page (their words in them); the pictures inside them go with them
-      const figs = figuresOf(paths, lines0, PW, PH, vx0, vy0);
+      const figs = plain ? [] : figuresOf(paths, lines0, PW, PH, vx0, vy0);
       const inFig = (cx, cy) => figs.some(f => cx > f.box[0] && cx < f.box[2] && cy > f.box[1] && cy < f.box[3]);
       const lines = lines0.filter(L => !figs.some(f => f.inside.includes(L)));
-      const images = images0.filter(im => !inFig((im.box[0] + im.box[2]) / 2, (im.box[1] + im.box[3]) / 2));
+      const images = plain ? [] : images0.filter(im => !inFig((im.box[0] + im.box[2]) / 2, (im.box[1] + im.box[3]) / 2));
       for (const f of figs) images.push({ fig: f, box: f.box });
-      const colours = await lineColours(page, lines).catch(() => new Map());
+      const colours = plain ? new Map() : await lineColours(page, lines).catch(() => new Map());
       if (lines.some(L => L.angle !== 0)) warnings.push('Turned (sideways) text was left out.');
       const fcache = new Map();
-      const fontOf = (name) => { if (!fcache.has(name)) { let fi = null; try { fi = page.commonObjs.get(name); } catch { } const id = identifyFont(fi?.name || '', fi || {}, ''); fcache.set(name, { bold: !!id.bold, italic: !!id.italic, font: wordFont(fi?.name, id.family || '') }); } return fcache.get(name); };
+      const PLAIN = { bold: false, italic: false, font: 'Arial' }, fontOf = (name) => { if (plain) return PLAIN; if (!fcache.has(name)) { let fi = null; try { fi = page.commonObjs.get(name); } catch { } const id = identifyFont(fi?.name || '', fi || {}, ''); fcache.set(name, { bold: !!id.bold, italic: !!id.italic, font: wordFont(fi?.name, id.family || '') }); } return fcache.get(name); };
       // thin horizontal paths that can act as text underlines (y just below a text baseline)
       const uRules = paths.filter(b => { const w = b[2] - b[0], h = b[3] - b[1]; return w >= 4 && h <= 2.4 && w < PW * 0.85; });
       const isUnderlined = (it, L) => {
+        if (plain) return false;
         const sz = it.size || L.size || 10, x0 = it.x, x1 = it.x + (it.w || 0);
         if (x1 - x0 < 2) return false;
         return uRules.some(b => {

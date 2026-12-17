@@ -1,8 +1,8 @@
 // Open or add files from direct URLs (PDF, Word, Excel, CSV, images) or Google Drive (OAuth 2.0 + Drive v3 API).
 // 100% client-side — no backend server; works with direct CORS URLs, ?url= deep links, and Google Drive.
-import { $, el, fmtBytes } from './lib.js?v=1.6.13';
-import { icon } from './icons.js?v=1.6.13';
-import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.6.13';
+import { $, el, fmtBytes } from './lib.js?v=1.7.0';
+import { icon } from './icons.js?v=1.7.0';
+import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.7.0';
 
 const GDRIVE_CID_KEY = 'pdfvista.gdriveClientId';
 const GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.readonly';
@@ -270,6 +270,13 @@ export async function fetchRemoteUrls(rawUrls) {
   return out;
 }
 
+// ---------- Samples (1.7.0): small files that come with the app, so it can be tried without a file of your own ----------
+export const SAMPLES = [['sample-text.pdf', 'Text PDF', 'Five pages with coloured text, a table and headings'], ['sample-form.pdf', 'Form PDF', 'A form to fill in: text, tick boxes, a list'], ['sample-word.docx', 'Word file', 'Opens as a PDF: headings, a list and a table']];
+export async function sampleFile(name) {
+  const r = await fetch(new URL('../samples/' + name, import.meta.url)); if (!r.ok) throw new Error(`it is not there (${r.status})`);
+  return new File([await r.arrayBuffer()], name, { type: /\.docx$/.test(name) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : 'application/pdf' });
+}
+
 // ---------- Unified "From Link / Google Drive" Sheet ----------
 export function openRemoteSheet({ title = 'Add from Link or Google Drive', accept = 'all', multiple = true, onFiles } = {}) {
   let tab = 'link'; // 'link' | 'drive'
@@ -288,6 +295,8 @@ export function openRemoteSheet({ title = 'Add from Link or Google Drive', accep
     };
     seg.querySelectorAll('button').forEach(btn => { btn.onclick = () => switchTab(btn.dataset.rtab); });
 
+    const samples = accept === 'images' ? [] : accept === 'pdf' ? SAMPLES.filter(x => /\.pdf$/.test(x[0])) : SAMPLES;
+    const openSample = async (f) => { try { const file = await sampleFile(f); closeSheet(true); await onFiles?.([file]); } catch (e) { toast('The sample could not be opened: ' + e.message, true); } };
     const renderLinkPane = () => {
       pane.innerHTML = '';
       const acceptHint = accept === 'images'
@@ -329,6 +338,7 @@ export function openRemoteSheet({ title = 'Add from Link or Google Drive', accep
         ta,
         errBox,
         goBtn,
+        ...(samples.length ? [el('div', { class: 'sample-row', role: 'group', 'aria-label': 'Try a sample' }, el('span', { class: 'lbl2', text: 'Try a sample:' }), ...samples.map(([f, l, t]) => el('button', { type: 'button', class: 'btn small', 'data-sample': f, title: t, text: l, onclick: () => openSample(f) })))] : []),
         el('p', { class: 'hint', text: 'Tip: You can also open any PDF directly by visiting this site with ?url=https://… in the address bar.' }));
       setTimeout(() => ta.focus({ preventScroll: true }), 0);
     };
