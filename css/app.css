@@ -1,4 +1,4 @@
-@import url('fonts.css?v=1.6.10');
+@import url('fonts.css?v=1.6.11');
 :root {
   /* PDF Vista — Obsidian Carbon & Burnished Copper (Dark; every text ≥ 4.5:1) */
   --bg: #0d0d10; --panel: #141418; --raised: #1c1c22; --raised2: #25252d; --line: #282832; --line2: #393947;
@@ -313,7 +313,7 @@ mark { background: rgba(255, 214, 0, .35); color: inherit; border-radius: 2px; }
 :root[data-theme="light"] .tile:is([data-tile="compress"], [data-tile="images"], [data-tile="word"], [data-tile="excel"]) { --tc: 36, 93, 150; }
 .tile .tl { font-family: var(--display); font-weight: 700; font-size: 14.5px; letter-spacing: -.01em; }
 :root[data-theme="light"] .logo .logo-pg { fill: #fff; stroke: #c4bba8; stroke-width: 1.2; }
-.tile .ts { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+.tile .ts { text-align: left; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
 @media (max-width: 520px) { .tiles { grid-template-columns: 1fr 1fr; } .tile { min-height: 104px; padding: 12px; } .home h1 { font-size: 26px; } }
 
 /* phone tool tray + banner */

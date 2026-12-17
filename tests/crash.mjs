@@ -153,7 +153,7 @@ async function run(mobile) {
   await p.waitForSelector('.save-status.ok, .save-status.err', { timeout: 90000 });
   const st = await p.textContent('.save-status');
   let red = null;
-  if (/Ready/.test(st)) {
+  if (/Ready|Saved to Recents/.test(st)) {
     const [dl] = await Promise.all([p.waitForEvent('download'), p.click('.save-actions .btn:has-text("Download")')]);
     const out = `${OUT}/a1-redacted-${mobile ? 'phone' : 'desk'}.pdf`; await dl.saveAs(out); await p.click('#sheetClose').catch(() => { });
     const list = spawnSync('pdfimages', ['-list', out], { encoding: 'utf8' }).stdout.split('\n').filter(l => /^\s+1\s+\d+\s+image/.test(l)).map(l => l.trim().split(/\s+/));
