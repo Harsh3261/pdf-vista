@@ -1,11 +1,11 @@
 // Page size (A4 ↔ Letter and other sizes) and Copy text / Save as .txt.
-import { PL, pdfjsLib, PDFJS_OPTS, el, baseName, isIOS, isTouch, canShareFiles, shareFile } from './lib.js?v=1.6.9';
-import { S, emit, checkpoint, addSource, srcById, sourcesChecked, pageMeta } from './state.js?v=1.6.9';
-import { openSheet, closeSheet, toast, busy, modal, deliverFile } from './ui.js?v=1.6.9';
-import { icon } from './icons.js?v=1.6.9';
-import { V } from './viewer.js?v=1.6.9';
-import { transformObj } from './objects.js?v=1.6.9';
-import { updateChrome } from './app.js?v=1.6.9';
+import { PL, pdfjsLib, PDFJS_OPTS, el, baseName, isIOS, isTouch, canShareFiles, shareFile } from './lib.js?v=1.6.10';
+import { S, emit, checkpoint, addSource, srcById, sourcesChecked, pageMeta } from './state.js?v=1.6.10';
+import { openSheet, closeSheet, toast, busy, modal, deliverFile } from './ui.js?v=1.6.10';
+import { icon } from './icons.js?v=1.6.10';
+import { V } from './viewer.js?v=1.6.10';
+import { transformObj } from './objects.js?v=1.6.10';
+import { updateChrome } from './app.js?v=1.6.10';
 
 // ---------------- page size ----------------
 export const SIZES = [['letter', 'Letter', 612, 792], ['a4', 'A4', 595.28, 841.89], ['legal', 'Legal', 612, 1008], ['a3', 'A3', 841.89, 1190.55], ['a5', 'A5', 419.53, 595.28], ['tabloid', 'Tabloid', 792, 1224]];
