@@ -1,8 +1,8 @@
 // Shared helpers: library setup, geometry, colours, files, zip.
-import * as pdfjsLib from '../vendor/pdf.min.mjs?v=1.7.0';
-import * as PL from '../vendor/pdf-lib.esm.min.js?v=1.7.0';
+import * as pdfjsLib from '../vendor/pdf.min.mjs?v=1.7.1';
+import * as PL from '../vendor/pdf-lib.esm.min.js?v=1.7.1';
 
-pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdf.worker.min.mjs?v=1.7.0', import.meta.url).href;
+pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdf.worker.min.mjs?v=1.7.1', import.meta.url).href;
 export const PDFJS_OPTS = {
   cMapUrl: new URL('../vendor/cmaps/', import.meta.url).href,
   cMapPacked: true,
@@ -15,14 +15,22 @@ export { pdfjsLib, PL };
 
 let _fontkit = null;
 export async function fontkit() {
-  if (!_fontkit) _fontkit = new Promise((res, rej) => {
-    if (window.fontkit) return res(window.fontkit);
-    const s = document.createElement('script');
-    s.src = new URL('../vendor/fontkit.umd.min.js?v=1.7.0', import.meta.url).href;
-    s.onload = () => window.fontkit ? res(window.fontkit) : rej(new Error('Font engine failed to load'));
-    s.onerror = () => { _fontkit = null; rej(new Error('Font engine could not be loaded')); };
-    document.head.appendChild(s);
-  });
+  if (!_fontkit) _fontkit = (async () => {
+    if (window.fontkit) return window.fontkit;
+    const add = (url) => new Promise((res, rej) => {
+      const s = document.createElement('script'); s.src = url;
+      s.onload = res; s.onerror = () => rej(new Error('Font engine could not be loaded'));
+      document.head.appendChild(s);
+    });
+    try {
+      // (fontkit's layout for Hindi, Gujarati, Tamil … is written as generators that need this runtime – without it
+      //  saving such text threw "regeneratorRuntime is not defined", 1.7.1)
+      if (!window.regeneratorRuntime) await add(new URL('../vendor/regenerator-runtime.js?v=1.7.1', import.meta.url).href);
+      await add(new URL('../vendor/fontkit.umd.min.js?v=1.7.1', import.meta.url).href);
+    } catch (e) { _fontkit = null; throw e; }
+    if (!window.fontkit) { _fontkit = null; throw new Error('Font engine failed to load'); }
+    return window.fontkit;
+  })();
   return _fontkit;
 }
 

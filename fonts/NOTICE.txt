@@ -18,6 +18,11 @@ Selawik (files selawik-*)
 DejaVu Sans (dejavu-sans-*): Bitstream Vera / DejaVu licence. Cabin (cabin-*), Anton (anton-*): SIL Open Font
   License 1.1. All three as packaged by Fontsource (https://fontsource.org), unmodified.
 
+Noto Sans Devanagari, Gujarati, Tamil, Thai, Hebrew, SC, JP and KR (files script/noto-sans-*), added in PDF Vista 1.7.1
+  Copyright 2012 Google Inc. / The Noto Project Authors. Licensed under the SIL Open Font License 1.1
+  (https://openfontlicense.org). As packaged by Fontsource (https://fontsource.org), regular weight, WOFF, unmodified;
+  only the files holding letters the text families lack are kept. Build script: tools/build-script-fonts.py.
+
 ---------------------------------------------------------------------------------------------------------------
 % This is a preliminary version (2006-09-30), barring acceptance from
 % the LaTeX Project Team and other feedback, of the GUST Font License.
