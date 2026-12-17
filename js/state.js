@@ -1,5 +1,5 @@
 // Document model, history (undo/redo) and per-page metadata (sizes, text runs, existing annotations).
-import { pdfjsLib, PDFJS_OPTS, uid, PL } from './lib.js?v=1.6.13';
+import { pdfjsLib, PDFJS_OPTS, uid, PL } from './lib.js?v=1.7.0';
 
 export const FAMILIES = {
   sans: { label: 'Arimo (Arial / Helvetica widths)', group: 'sans', css: 'Arimo', std: ['Helvetica', 'Helvetica-Bold', 'Helvetica-Oblique', 'Helvetica-BoldOblique'], ttf: ['LiberationSans-Regular', 'LiberationSans-Bold', 'LiberationSans-Italic', 'LiberationSans-BoldItalic'] },
@@ -97,7 +97,7 @@ try { document.fonts?.addEventListener('loadingdone', () => { MW.clear(); MWgen+
 let FL = null, FLat = -1;
 const faceLoaded = (f) => {
   const fs = document.fonts; if (!fs) return true;
-  if (!FL || FLat !== fs.size) { FL = new Set(); for (const x of fs) if (x.status === 'loaded') { const fam = x.family.replace(/["']/g, ''), wt = String(x.weight).replace('normal', '400').replace('bold', '700'), st = x.style === 'oblique' ? 'italic' : x.style; for (const w of / /.test(wt) ? ['400', '700'] : [wt]) FL.add(`${fam}|${w}|${st}`); } FLat = fs.size; }
+  if (!FL || FLat !== fs.size) { FL = new Set(); for (const x of fs) if (x.status === 'loaded' && !/^U\+2190/i.test(x.unicodeRange || '')) { const fam = x.family.replace(/["']/g, ''), wt = String(x.weight).replace('normal', '400').replace('bold', '700'), st = x.style === 'oblique' ? 'italic' : x.style; for (const w of / /.test(wt) ? ['400', '700'] : [wt]) FL.add(`${fam}|${w}|${st}`); } FLat = fs.size; }
   const w = String(f.weight) === 'bold' ? '700' : String(f.weight) === 'normal' ? '400' : String(f.weight);
   if (FL.has(`${f.family}|${w}|${f.style}`)) return true;
   // a family not from a font file (a system font): nothing to wait for
