@@ -1,6 +1,6 @@
 # PDF Vista
 
-A fast, privacy-first PDF suite that runs 100% locally in your browser. Files are opened, edited, OCR'd, signed, compared, and exported on your device — nothing is ever uploaded and no external service is called. Built as a zero-dependency static PWA for GitHub Pages that works offline after the first visit.
+A fast, privacy-first PDF suite that runs 100% locally in your browser. Files are opened, edited, OCR'd, signed, compared, and exported on your device — your files are never uploaded. The app contacts other sites only when you ask it to: opening a file from a link fetches it from that site (including `?url=` links), and the optional Google Drive feature uses Google's sign-in and Drive service to download the files you pick. Built as a zero-dependency static PWA for GitHub Pages that works offline after the first visit.
 
 Built by Harsh Patel · Evolved from [PDF Studio](https://github.com/Harsh3261/pdf-studio).
 

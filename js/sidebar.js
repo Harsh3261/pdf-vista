@@ -1,11 +1,11 @@
 // Desktop collapsible sidebar: lazy Page Thumbnails + interactive Bookmarks outline.
-import { S, onChange } from './state.js?v=1.6.10';
-import { V } from './viewer.js?v=1.6.10';
-import { $, el } from './lib.js?v=1.6.10';
-import { toast } from './ui.js?v=1.6.10';
-import { icon } from './icons.js?v=1.6.10';
-import { thumb } from './panels.js?v=1.6.10';
-import * as DocInfo from './docinfo.js?v=1.6.10';
+import { S, onChange } from './state.js?v=1.6.11';
+import { V } from './viewer.js?v=1.6.11';
+import { $, el } from './lib.js?v=1.6.11';
+import { toast } from './ui.js?v=1.6.11';
+import { icon } from './icons.js?v=1.6.11';
+import { thumb } from './panels.js?v=1.6.11';
+import * as DocInfo from './docinfo.js?v=1.6.11';
 
 let isOpen = false;
 let tab = 'pages'; // 'pages' | 'bookmarks'
