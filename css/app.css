@@ -1,4 +1,4 @@
-@import url('fonts.css?v=1.6.9');
+@import url('fonts.css?v=1.6.10');
 :root {
   /* PDF Vista — Obsidian Carbon & Burnished Copper (Dark; every text ≥ 4.5:1) */
   --bg: #0d0d10; --panel: #141418; --raised: #1c1c22; --raised2: #25252d; --line: #282832; --line2: #393947;
@@ -263,6 +263,12 @@ mark { background: rgba(255, 214, 0, .35); color: inherit; border-radius: 2px; }
 #toast { position: fixed; left: 50%; top: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 10px); transform: translateX(-50%) translateY(-12px); opacity: 0; pointer-events: none; background: var(--toast-bg); color: var(--toast-fg); padding: 10px 16px; border-radius: 12px; font-weight: 600; font-size: 14px; max-width: min(92vw, 520px); text-align: center; transition: .2s; z-index: 200; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
 #toast.on { opacity: 1; transform: translateX(-50%); }
 #toast.err { background: var(--err-bg); color: var(--err-fg); border: 1px solid var(--err-line); }
+@media (min-width: 900px) {
+  #toast { top: auto; bottom: 72px; transform: translateX(-50%) translateY(12px); }
+  #toast.on { transform: translateX(-50%) translateY(0); }
+}
+.tg sup { font-size: .68em; line-height: 0; position: relative; top: -0.4em; vertical-align: baseline; }
+.tg sub { font-size: .68em; line-height: 0; position: relative; top: 0.28em; vertical-align: baseline; }
 #busyStop { margin-top: 12px; }
 #busy { position: fixed; inset: 0; background: var(--scrim); display: grid; place-items: center; z-index: 300; }
 .busy-card { background: var(--panel); border: 1px solid var(--line2); padding: 18px 22px; border-radius: 14px; display: flex; align-items: center; gap: 14px; }
