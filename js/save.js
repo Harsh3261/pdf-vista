@@ -1,15 +1,15 @@
 // Output pipeline: assemble pages, write annotations/content/fields, apply redactions, compress, export.
-import { tiltFrame, dataUrlToBytes, PL, pdfjsLib, PDFJS_OPTS, fontkit, frame, hexToRgb, isWinAnsi, canvasToBytes, padRect, bboxOfPoints, isIOS, CANVAS_MAX, capScale, freeCanvas } from './lib.js?v=1.6.11';
-import { S, srcById, sourcesChecked, pageMeta, FAMILIES, fontIndex, famOf, ASC, LINE, lineH, layoutLines, layoutRich, segFace, SCRIPT, scriptShift } from './state.js?v=1.6.11';
-import { objBBox, stampTextWidth, markerFont, printObjs, paraEnds, patchOf } from './objects.js?v=1.6.11';
-import * as Flow from './flow.js?v=1.6.11';
-import * as SH from './shapes.js?v=1.6.11';
-import * as UserFonts from './userfonts.js?v=1.6.11';
-import * as DocFonts from './docfonts.js?v=1.6.11';
-import * as Marks from './marks.js?v=1.6.11';
-import * as DocInfo from './docinfo.js?v=1.6.11';
-import * as IsirData from './isirdata.js?v=1.6.11';
-import * as Measure from './measure.js?v=1.6.11';
+import { tiltFrame, dataUrlToBytes, PL, pdfjsLib, PDFJS_OPTS, fontkit, frame, hexToRgb, isWinAnsi, canvasToBytes, padRect, bboxOfPoints, isIOS, CANVAS_MAX, capScale, freeCanvas } from './lib.js?v=1.6.12';
+import { S, srcById, sourcesChecked, pageMeta, FAMILIES, fontIndex, famOf, ASC, LINE, lineH, layoutLines, layoutRich, segFace, SCRIPT, scriptShift } from './state.js?v=1.6.12';
+import { objBBox, stampTextWidth, markerFont, printObjs, paraEnds, patchOf } from './objects.js?v=1.6.12';
+import * as Flow from './flow.js?v=1.6.12';
+import * as SH from './shapes.js?v=1.6.12';
+import * as UserFonts from './userfonts.js?v=1.6.12';
+import * as DocFonts from './docfonts.js?v=1.6.12';
+import * as Marks from './marks.js?v=1.6.12';
+import * as DocInfo from './docinfo.js?v=1.6.12';
+import * as IsirData from './isirdata.js?v=1.6.12';
+import * as Measure from './measure.js?v=1.6.12';
 
 const { PDFDocument, PDFName, PDFHexString, PDFString, PDFArray, PDFDict, PDFRef, PDFRawStream, StandardFonts, degrees, rgb, cmyk, grayscale } = PL;
 const N = (s) => PDFName.of(s);
@@ -301,13 +301,18 @@ async function drawContent(doc, page, o, fonts, imgCache) {
         // pieces: words and spaces of each segment, each with its face and colour
         const pcs = [];
         const just = o.align === 'justify' && !L[i].end && L[i].segs.some(sg => /\s/.test(sg.t)); // (else each segment written whole)
-        for (const sg of L[i].segs) for (const part of just ? sg.t.split(/(\s+)/) : [sg.t]) if (part) pcs.push({ t: part, sp: !part.trim(), runs: await fontRuns(doc, fonts, segFace(o, sg), part.trim() ? part : part.replace(/\s/g, ' ')), c: sg.c, sz: sg.sup || sg.sub ? o.size * SCRIPT.k : o.size, up: scriptShift(sg, o.size) }); // (spaces written too: copy and search keep the words apart)
+        for (const sg of L[i].segs) for (const part of just ? sg.t.split(/(\s+)/) : [sg.t]) if (part) pcs.push({ t: part, sp: !part.trim(), runs: await fontRuns(doc, fonts, segFace(o, sg), part.trim() ? part : part.replace(/\s/g, ' ')), c: sg.c, u: !!sg.u, sz: sg.sup || sg.sub ? o.size * SCRIPT.k : o.size, up: scriptShift(sg, o.size) }); // (spaces written too: copy and search keep the words apart)
         const wOf = (pc) => pc.runs.reduce((w, r) => w + r.font.widthOfTextAtSize(r.text, pc.sz), 0);
         const total = pcs.reduce((w, pc) => w + wOf(pc), 0), nsp = pcs.filter(pc => pc.sp).length;
         const gap = just && nsp ? Math.max(0, (f.W - 1 - ind - total) / nsp) : 0;
         let adv = o.align === 'center' ? Math.max(0, (f.W - total) / 2) : ind;
         for (const pc of pcs) {
-          for (const r of pc.runs) { if (r.text) page.drawText(r.text, { x: bx + f.ux * adv - f.dx * pc.up, y: by + f.uy * adv - f.dy * pc.up, size: pc.sz, font: r.font, color: pc.c ? rgb(...hexToRgb(pc.c)) : color, rotate: degrees(f.rot), opacity: op }); adv += r.font.widthOfTextAtSize(r.text, pc.sz); }
+          const adv0 = adv, pCol = pc.c ? rgb(...hexToRgb(pc.c)) : color;
+          for (const r of pc.runs) { if (r.text) page.drawText(r.text, { x: bx + f.ux * adv - f.dx * pc.up, y: by + f.uy * adv - f.dy * pc.up, size: pc.sz, font: r.font, color: pCol, rotate: degrees(f.rot), opacity: op }); adv += r.font.widthOfTextAtSize(r.text, pc.sz); }
+          if (pc.u && adv > adv0) {
+            const uOff = pc.sz * 0.13 - pc.up, th = Math.max(0.5, pc.sz * 0.065);
+            page.drawLine({ start: { x: bx + f.ux * adv0 + f.dx * uOff, y: by + f.uy * adv0 + f.dy * uOff }, end: { x: bx + f.ux * adv + f.dx * uOff, y: by + f.uy * adv + f.dy * uOff }, thickness: th, color: pCol, opacity: op });
+          }
           if (pc.sp) adv += gap;
         }
       }
@@ -327,10 +332,15 @@ async function drawContent(doc, page, o, fonts, imgCache) {
         const used = wr.reduce((s2, rs) => s2 + wid(rs), 0), gap = Math.max(0, (f.W - 1 - ind - used) / (words.length - 1));
         let adv = ind;
         for (const rs of wr) { for (const run of rs) { page.drawText(run.text, { x: bx + f.ux * adv, y: by + f.uy * adv, size: o.size, font: run.font, color, rotate: degrees(f.rot), opacity: op }); adv += run.font.widthOfTextAtSize(run.text, o.size); } adv += gap; }
+        if (o.underline && adv - gap > ind) {
+          const uOff = o.size * 0.13, th = Math.max(0.5, o.size * 0.065), advEnd = adv - gap;
+          page.drawLine({ start: { x: bx + f.ux * ind + f.dx * uOff, y: by + f.uy * ind + f.dy * uOff }, end: { x: bx + f.ux * advEnd + f.dx * uOff, y: by + f.uy * advEnd + f.dy * uOff }, thickness: th, color, opacity: op });
+        }
         continue;
       }
       const runs = await fontRuns(doc, fonts, o, ln);
       let adv = o.align === 'center' ? Math.max(0, (f.W - runs.reduce((w, r) => w + r.font.widthOfTextAtSize(r.text, o.size), 0)) / 2) : (!i && o.indent ? o.indent : 0);
+      const adv0 = adv;
       // outlined text (photo labels): one pass, fill + dark outline, so the words exist once in the file
       if (o.outline) page.pushOperators(PL.pushGraphicsState(), PL.setTextRenderingMode(PL.TextRenderingMode.FillAndOutline), strokeRgb(o.outline), PL.setLineWidth(o.size * 0.06), PL.setLineJoin(1));
       for (const run of runs) {
@@ -338,6 +348,10 @@ async function drawContent(doc, page, o, fonts, imgCache) {
         adv += run.font.widthOfTextAtSize(run.text, o.size);
       }
       if (o.outline) page.pushOperators(PL.popGraphicsState());
+      if (o.underline && adv > adv0) {
+        const uOff = o.size * 0.13, th = Math.max(0.5, o.size * 0.065);
+        page.drawLine({ start: { x: bx + f.ux * adv0 + f.dx * uOff, y: by + f.uy * adv0 + f.dy * uOff }, end: { x: bx + f.ux * adv + f.dx * uOff, y: by + f.uy * adv + f.dy * uOff }, thickness: th, color, opacity: op });
+      }
     }
     return;
   }
@@ -352,7 +366,7 @@ async function drawContent(doc, page, o, fonts, imgCache) {
         const e0 = S.pages.find(p => p.src === o.block.src && p.idx === o.block.idx), c0 = e0 && await Flow.pageCtx(e0);
         const inB = (r) => { const x = (r[0] + r[2]) / 2, y = (r[1] + r[3]) / 2; return x > B[0] && x < B[2] && y > B[1] && y < B[3]; };
         const drop = c0 ? c0.lines.filter(L => !inB(L.rect)).map(L => L.rect) : [];
-        if (drop.length) { const TS = await import('./textstrip.js?v=1.6.11'); TS.rewritePage(fd, fd.getPage(o.block.idx), { drop }); }
+        if (drop.length) { const TS = await import('./textstrip.js?v=1.6.12'); TS.rewritePage(fd, fd.getPage(o.block.idx), { drop }); }
       } catch (err) { console.warn('carried block: words outside it kept (hidden)', err); }
       return fd;
     })());
@@ -682,7 +696,7 @@ export async function buildPdf(opts = {}) {
       for (const o of te) if (o.retype && o.home0 && flowPlan) drop.push(o.home0); // (a header split by its columns: its words retyped, part by part)
       if (flowPlan?.offBlocks?.size) for (const L of flowPlan.ctx.lines) if (flowPlan.offBlocks.has(flowPlan.ctx.inBlock.get(L.id))) drop.push(L.rect); // (a table's own words, with it)
       try {
-        const TS = await import('./textstrip.js?v=1.6.11');
+        const TS = await import('./textstrip.js?v=1.6.12');
         const near = (x, y, r, t = 1) => x >= r[0] - t && x <= r[2] + t && y >= r[1] - t && y <= r[3] + t;
         const textDy = flowPlan ? (x, y) => { const L = flowPlan.ctx.lines.find(l => near(x, y, l.rect)); return L ? (flowPlan.lineDy.get(L.id) || 0) : 0; } : () => 0;
         const boxDy = flowPlan ? (b) => { const k = flowPlan.ctx.blocks.findIndex(B => b[0] >= B[0] - 1.5 && b[1] >= B[1] - 1.5 && b[2] <= B[2] + 1.5 && b[3] <= B[3] + 1.5); return k >= 0 ? (flowPlan.offBlocks?.has(k) ? -1e5 : flowPlan.blockDy[k]) : 0; } : () => 0; // (gone on to the next page: moved off this one, out of sight)
@@ -914,7 +928,7 @@ async function applyRedactions(bytes, reds, progress, warn) {
   const byPage = new Map();
   for (const r of reds) { if (!byPage.has(r.i)) byPage.set(r.i, []); byPage.get(r.i).push(r.rect.map(Number)); }
   const doc = await PDFDocument.load(bytes);
-  const TS = await import('./textstrip.js?v=1.6.11'), N = (k) => PDFName.of(k), ctx = doc.context;
+  const TS = await import('./textstrip.js?v=1.6.12'), N = (k) => PDFName.of(k), ctx = doc.context;
   const toPicture = new Map(), why = new Map(); let cut = 0, gone = 0;
   for (const [i, rects0] of byPage) {
     progress(`Redacting page ${i + 1}…`);
