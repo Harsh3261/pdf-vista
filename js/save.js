@@ -1,17 +1,17 @@
 // Output pipeline: assemble pages, write annotations/content/fields, apply redactions, compress, export.
-import { SYMBOL_CHARS } from './symchars.js?v=1.7.0';
-import { tiltFrame, dataUrlToBytes, PL, pdfjsLib, PDFJS_OPTS, fontkit, frame, hexToRgb, isWinAnsi, canvasToBytes, padRect, bboxOfPoints, isIOS, CANVAS_MAX, capScale, freeCanvas } from './lib.js?v=1.7.0';
-import { S, srcById, sourcesChecked, pageMeta, FAMILIES, fontIndex, famOf, ASC, LINE, lineH, layoutLines, layoutRich, segFace, SCRIPT, scriptShift } from './state.js?v=1.7.0';
-import { objBBox, stampTextWidth, markerFont, printObjs, paraEnds, patchOf } from './objects.js?v=1.7.0';
-import * as ScanInk from './scanink.js?v=1.7.0';
-import * as Flow from './flow.js?v=1.7.0';
-import * as SH from './shapes.js?v=1.7.0';
-import * as UserFonts from './userfonts.js?v=1.7.0';
-import * as DocFonts from './docfonts.js?v=1.7.0';
-import * as Marks from './marks.js?v=1.7.0';
-import * as DocInfo from './docinfo.js?v=1.7.0';
-import * as IsirData from './isirdata.js?v=1.7.0';
-import * as Measure from './measure.js?v=1.7.0';
+import { SYMBOL_CHARS } from './symchars.js?v=1.7.1';
+import { tiltFrame, dataUrlToBytes, PL, pdfjsLib, PDFJS_OPTS, fontkit, frame, hexToRgb, isWinAnsi, canvasToBytes, padRect, bboxOfPoints, isIOS, CANVAS_MAX, capScale, freeCanvas } from './lib.js?v=1.7.1';
+import { S, srcById, sourcesChecked, pageMeta, FAMILIES, fontIndex, famOf, ASC, LINE, lineH, layoutLines, layoutRich, segFace, SCRIPT, scriptShift } from './state.js?v=1.7.1';
+import { objBBox, stampTextWidth, markerFont, printObjs, paraEnds, patchOf } from './objects.js?v=1.7.1';
+import * as ScanInk from './scanink.js?v=1.7.1';
+import * as Flow from './flow.js?v=1.7.1';
+import * as SH from './shapes.js?v=1.7.1';
+import * as UserFonts from './userfonts.js?v=1.7.1';
+import * as DocFonts from './docfonts.js?v=1.7.1';
+import * as Marks from './marks.js?v=1.7.1';
+import * as DocInfo from './docinfo.js?v=1.7.1';
+import * as IsirData from './isirdata.js?v=1.7.1';
+import * as Measure from './measure.js?v=1.7.1';
 
 const { PDFDocument, PDFName, PDFHexString, PDFString, PDFArray, PDFDict, PDFRef, PDFRawStream, StandardFonts, degrees, rgb, cmyk, grayscale } = PL;
 const N = (s) => PDFName.of(s);
@@ -148,6 +148,9 @@ async function finishFonts(doc, cache) {
     } catch (e) { cache.warn?.('A font you added could not be finished cleanly: ' + e.message); }
   }
 }
+let _scriptFonts = null;
+const scriptFonts = () => (_scriptFonts ??= import('./scriptfonts.js?v=1.7.1').catch((e) => { _scriptFonts = null; throw e; }));
+const JOINER = /[\p{M}\u200c\u200d]/u;
 // Split a line into runs so every character uses the first font that actually contains it.
 async function fontRuns(doc, cache, o, text) {
   const family = famOf(o), idx = fontIndex(o), fam = FAMILIES[family];
@@ -168,18 +171,29 @@ async function fontRuns(doc, cache, o, text) {
       const fk = fonts[k].embedder?.font;
       if (!fk || fk.hasGlyphForCodePoint(cp)) return k;
     }
+    // a script none of the families has – Hindi, Gujarati, Tamil, Thai, Hebrew, Chinese, Japanese, Korean (1.7.1):
+    // the Noto Sans file that holds the letter, fetched only now (before, these were saved as empty boxes)
+    const file = (await scriptFonts()).fileFor(cp);
+    if (file) {
+      let k = scriptAt.get(file);
+      if (k == null) { k = symAt + 1 + scriptAt.size; scriptAt.set(file, k); fonts[k] = await embedFile(doc, cache, file + '.woff').catch(() => null); }
+      if (fonts[k]?.embedder?.font?.hasGlyphForCodePoint(cp)) return k;
+    }
     return -1;
   };
+  const scriptAt = new Map();
   const runs = []; const missing = new Set();
   for (const ch of text) {
-    let k = await pick(ch.codePointAt(0));
+    const cp = ch.codePointAt(0), last = runs[runs.length - 1];
+    // a joining or combining mark stays in the font of the letter it belongs to, so the letters are shaped together
+    let k = last && JOINER.test(ch) && fonts[last.k]?.embedder?.font?.hasGlyphForCodePoint(cp) ? last.k : await pick(cp);
     if (k < 0) { missing.add(ch); k = symAt - 1; }
     const last = runs[runs.length - 1];
     if (last && last.k === k) last.text += ch; else runs.push({ k, text: ch });
   }
   if (missing.size) cache.warn?.(`No bundled font has these characters, so they may show as boxes: ${[...missing].join(' ')}`);
   // (a PDF carries only the letters it used: name the ones that were not there, as typed; spaces alone are no news)
-  { const miss = [...new Set(runs.filter(r => r.k > 0 && r.k !== symAt).map(r => r.text).join(''))].filter(c => c.trim()); if (fam.woff && miss.length) cache.warn?.(`${fam.name}${fam.doc ? ' in this PDF has only the letters the PDF used' : ' does not have every character'} – “${miss.slice(0, 12).join(' ')}”${miss.length > 12 ? ' …' : ''} ${miss.length > 1 ? 'were' : 'was'} saved in ${FAMILIES[fam.fallback]?.label || 'a look-alike font'} instead.`); }
+  { const miss = [...new Set(runs.filter(r => r.k > 0 && r.k < symAt).map(r => r.text).join(''))].filter(c => c.trim()); if (fam.woff && miss.length) cache.warn?.(`${fam.name}${fam.doc ? ' in this PDF has only the letters the PDF used' : ' does not have every character'} – “${miss.slice(0, 12).join(' ')}”${miss.length > 12 ? ' …' : ''} ${miss.length > 1 ? 'were' : 'was'} saved in ${FAMILIES[fam.fallback]?.label || 'a look-alike font'} instead.`); }
   return runs.map(r => ({ text: r.text, font: fonts[r.k] }));
 }
 async function getFont(doc, cache, family, idx, text, warn) {
@@ -380,7 +394,7 @@ async function drawContent(doc, page, o, fonts, imgCache) {
         const e0 = S.pages.find(p => p.src === o.block.src && p.idx === o.block.idx), c0 = e0 && await Flow.pageCtx(e0);
         const inB = (r) => { const x = (r[0] + r[2]) / 2, y = (r[1] + r[3]) / 2; return x > B[0] && x < B[2] && y > B[1] && y < B[3]; };
         const drop = c0 ? c0.lines.filter(L => !inB(L.rect)).map(L => L.rect) : [];
-        if (drop.length) { const TS = await import('./textstrip.js?v=1.7.0'); TS.rewritePage(fd, fd.getPage(o.block.idx), { drop }); }
+        if (drop.length) { const TS = await import('./textstrip.js?v=1.7.1'); TS.rewritePage(fd, fd.getPage(o.block.idx), { drop }); }
       } catch (err) { console.warn('carried block: words outside it kept (hidden)', err); }
       return fd;
     })());
@@ -710,7 +724,7 @@ export async function buildPdf(opts = {}) {
       for (const o of te) if (o.retype && o.home0 && flowPlan) drop.push(o.home0); // (a header split by its columns: its words retyped, part by part)
       if (flowPlan?.offBlocks?.size) for (const L of flowPlan.ctx.lines) if (flowPlan.offBlocks.has(flowPlan.ctx.inBlock.get(L.id))) drop.push(L.rect); // (a table's own words, with it)
       try {
-        const TS = await import('./textstrip.js?v=1.7.0');
+        const TS = await import('./textstrip.js?v=1.7.1');
         const near = (x, y, r, t = 1) => x >= r[0] - t && x <= r[2] + t && y >= r[1] - t && y <= r[3] + t;
         const textDy = flowPlan ? (x, y) => { const L = flowPlan.ctx.lines.find(l => near(x, y, l.rect)); return L ? (flowPlan.lineDy.get(L.id) || 0) : 0; } : () => 0;
         const boxDy = flowPlan ? (b) => { const k = flowPlan.ctx.blocks.findIndex(B => b[0] >= B[0] - 1.5 && b[1] >= B[1] - 1.5 && b[2] <= B[2] + 1.5 && b[3] <= B[3] + 1.5); return k >= 0 ? (flowPlan.offBlocks?.has(k) ? -1e5 : flowPlan.blockDy[k]) : 0; } : () => 0; // (gone on to the next page: moved off this one, out of sight)
@@ -942,7 +956,7 @@ async function applyRedactions(bytes, reds, progress, warn) {
   const byPage = new Map();
   for (const r of reds) { if (!byPage.has(r.i)) byPage.set(r.i, []); byPage.get(r.i).push(r.rect.map(Number)); }
   const doc = await PDFDocument.load(bytes);
-  const TS = await import('./textstrip.js?v=1.7.0'), N = (k) => PDFName.of(k), ctx = doc.context;
+  const TS = await import('./textstrip.js?v=1.7.1'), N = (k) => PDFName.of(k), ctx = doc.context;
   const toPicture = new Map(), why = new Map(); let cut = 0, gone = 0;
   for (const [i, rects0] of byPage) {
     progress(`Redacting page ${i + 1}…`);
