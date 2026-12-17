@@ -38,7 +38,7 @@ async function session(mobile) {
   const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 }, acceptDownloads: true, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 3, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' } : {}) });
   await ctx.addInitScript(FAKE);
-  await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('rv')) { localStorage.setItem('pdfstudio.camReview', '0'); sessionStorage.setItem('rv', '1'); } } catch { } });
+  await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('rv')) { localStorage.setItem('pdfvista.camReview', '0'); sessionStorage.setItem('rv', '1'); } } catch { } });
   await ctx.route('**/__live/*', (r) => r.fulfill({ path: `${DIR}/${r.request().url().split('/').pop()}`, contentType: 'image/jpeg' }));
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto(BASE); await p.waitForSelector('.tile');
@@ -69,7 +69,7 @@ const picSize = (p) => p.evaluate(() => { const c = document.querySelector('.cam
 for (const mobile of [false, true]) {
   const tag = mobile ? '[phone touch]' : '[desktop]';
   const { b, p, errs, st, show, tap, until } = await session(mobile);
-  await p.evaluate(() => localStorage.removeItem('pdfstudio.camReview'));
+  await p.evaluate(() => localStorage.removeItem('pdfvista.camReview'));
   await show('desk'); await tap('.tile[data-tile="scan"]'); await until(s => s?.running && s.vw === 1920, 6000);
   await show('A'); let [s] = await until(s => s.reviewing, 6000);
   const q0 = s.last, size0 = await picSize(p);

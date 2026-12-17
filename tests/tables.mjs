@@ -33,7 +33,7 @@ for (const mobile of [false, true]) {
   await p.click('#propbar [data-editby="line"]'); await p.waitForTimeout(200);
   ok(await tap(472, 100), `${tag} Edit by Line: a line of the paragraph opens`);
   let lo = await p.evaluate(() => { const o = window.__pdfstudio.S.pages[0].objs.at(-1); return { para: !!o.para, n: o.text.length }; });
-  const kept = await p.evaluate(() => localStorage.getItem('pdfstudio.editBy'));
+  const kept = await p.evaluate(() => localStorage.getItem('pdfvista.editBy'));
   ok(!lo.para && lo.n > 80 && lo.n < 110 && kept === 'line', `${tag} …just that line, not the paragraph (${JSON.stringify(lo)}), the choice kept (${kept})`);
   await esc(); await p.evaluate(() => { const { S, state } = window.__pdfstudio; S.pages[0].objs = S.pages[0].objs.filter(o => o.type !== 'textedit'); state.emit('objs', S.pages[0].key); }); await p.waitForTimeout(300);
   await p.click('#propbar [data-editby="para"]'); await p.waitForTimeout(200);

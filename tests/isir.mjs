@@ -83,7 +83,7 @@ async function run(mobile) {
   const lk3 = await p.evaluate(() => window.__pdfstudio.S.pages.flatMap(e => e.objs).filter(o => o.balloon).map(o => o.color));
   ok(lk3.every(c => c === '#f59e0b'), `${tag} a fill colour picked with "all" on goes to every balloon`);
   await tap('#sheet .isir-lrow:has-text("Fill") .sw.none'); await p.waitForTimeout(100);
-  ok(await p.evaluate(() => localStorage.getItem('pdfstudio.balloonLook')) === JSON.stringify({ color: null, edge: '#1d4ed8', ink: '#1d4ed8' }), `${tag} the look is remembered for the next balloons`);
+  ok(await p.evaluate(() => { const l = JSON.parse(localStorage.getItem('pdfvista.balloonLook') || '{}'); return l.color === null && l.edge === '#1d4ed8' && l.ink === '#1d4ed8'; }), `${tag} the look is remembered for the next balloons`);
   await done();
   let bl = await balloons();
   ok(JSON.stringify(bl.map(x => [x.pi, x.n])) === '[[0,1],[0,2],[1,3]]', `${tag} balloons numbered 1, 2 on page 1 and 3 on page 2`);

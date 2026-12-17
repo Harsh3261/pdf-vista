@@ -130,7 +130,7 @@ async function run(mobile) {
 
   // ---- offline: engine + English model come from the app's own cache ----
   if (!mobile) {
-    const ready = await p.evaluate(async () => { for (let i = 0; i < 120; i++) { const a = await caches.open('pdfstudio-assets'); const ks = (await a.keys()).map(r => r.url); if (ks.some(u => /eng\.traineddata\.gz$/.test(u)) && ks.some(u => /tesseract-core-.*lstm\.wasm\.js$/.test(u)) && ks.some(u => /worker\.min\.js$/.test(u))) return true; await new Promise(r => setTimeout(r, 500)); } return false; });
+    const ready = await p.evaluate(async () => { for (let i = 0; i < 120; i++) { const a = await caches.open('pdfvista-assets'); const ks = (await a.keys()).map(r => r.url); if (ks.some(u => /eng\.traineddata\.gz$/.test(u)) && ks.some(u => /tesseract-core-.*lstm\.wasm\.js$/.test(u)) && ks.some(u => /worker\.min\.js$/.test(u))) return true; await new Promise(r => setTimeout(r, 500)); } return false; });
     await home(); await ctx.setOffline(true); await p.reload(); await p.waitForSelector('.tile');
     await p.setInputFiles('#fileImages', [`${OUT}/photo.jpg`]); await p.waitForSelector('#sheet .btn.primary:has-text("Create PDF")'); await tap('#sheet .btn.primary:has-text("Create PDF")');
     await p.waitForFunction(() => window.__pdfstudio.S.pages.length === 1); await p.waitForTimeout(400);

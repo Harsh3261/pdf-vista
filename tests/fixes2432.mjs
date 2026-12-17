@@ -20,7 +20,7 @@ for (const [f, out] of [['fixes2432-fixture.py', 'f.pdf'], ['fixes2432-scan-fixt
 }
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
-await ctx.addInitScript(() => { try { localStorage.removeItem('pdfstudio.editBy'); } catch { } });
+await ctx.addInitScript(() => { try { localStorage.removeItem('pdfvista.editBy'); } catch { } });
 const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
 const alive = () => Promise.race([p.evaluate(() => new Promise(r => setTimeout(() => r(true), 300))), new Promise(r => setTimeout(() => r(false), 6000))]);
 await p.goto(BASE); await p.waitForSelector('.tile');
@@ -82,6 +82,7 @@ ok(await p.$eval('textarea', t => t.value) === v0 + ' alpha', 'Ctrl+Shift+Z brin
 await esc();
 
 // 5) line by line, off the side of the page
+await p.evaluate(() => { const { S, state } = window.__pdfstudio, e = S.pages[1]; e.objs = e.objs.filter(o => !(o.type === 'textedit' && /^A short note line/.test(o.text))); state.emit('objs', e.key); }); await p.waitForTimeout(300); // (as it was: the edit above wraps in its column)
 await p.evaluate(() => { document.querySelector('[data-editby="line"]')?.click(); });
 await p.waitForTimeout(300);
 ok(await open(1, '^A short note line'), 'line by line: the note line opens');

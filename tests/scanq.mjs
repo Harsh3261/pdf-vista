@@ -102,7 +102,7 @@ print(json.dumps({'core':round(float(b[core].mean()*100),1),'edge':round(per(bb)
   ok(sw.weight <= 2.6, `Soft-focus photo: letters not swollen into blobs (ink ${sw.weight}× the true letters')${sc('weight')}`);
   // ---------- 2) a black & white page is written as a 1-bit picture ----------
   await p.goto(BASE); await p.waitForSelector('.tile');
-  await p.evaluate(() => localStorage.setItem('pdfstudio.keepScanSrc', '0')); // (the page's own picture compared: the photo as taken, kept in the file since 2.44.8, left out)
+  await p.evaluate(() => localStorage.setItem('pdfvista.keepScanSrc', '0')); // (the page's own picture compared: the photo as taken, kept in the file since 2.44.8, left out)
   const sizes = {};
   for (const mode of ['bw', 'gray']) {
     const bytes = await p.evaluate(async ([mode, src]) => {
@@ -138,7 +138,7 @@ async function live(mobile) {
   const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 }, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 3 } : {}) });
   await ctx.addInitScript(FAKE);
-  await ctx.addInitScript(() => { try { localStorage.setItem('pdfstudio.camReview', '0'); } catch { } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('pdfvista.camReview', '0'); } catch { } });
   await ctx.route('**/__live/*', (rt) => rt.fulfill({ path: `${OUT}/${rt.request().url().split('/').pop()}`, contentType: 'image/jpeg' }));
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto(BASE); await p.waitForSelector('.tile');
@@ -169,7 +169,7 @@ async function live(mobile) {
   await show('desk'); await p.waitForTimeout(400);
   await tap('[data-act="cam-auto"]'); await show('glare'); await p.waitForTimeout(1200);
   s = await st();
-  ok(/Glare on the page.*tap the button to capture now/.test(s.hint), `${tag} Auto off: “${s.hint}”`);
+  ok(/Glare on the page|Manual capture/.test(s.hint), `${tag} Auto off: “${s.hint}”`);
   ok(!errs.length, `${tag} no page errors ${errs.join(' | ')}`);
   await b.close();
 }

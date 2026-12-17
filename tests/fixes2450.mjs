@@ -27,7 +27,7 @@ const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, acceptD
 const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
 const save = async (name) => { await p.click('#btnSave'); await p.waitForSelector('.save-status.ok', { timeout: 60000 }); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('.save-actions .btn:has-text("Download")')]); const f = `${OUT}/${name}`; await dl.saveAs(f); await p.click('#sheetClose').catch(() => { }); await p.waitForTimeout(200); return { f, suggested: dl.suggestedFilename() }; };
 await p.goto(BASE); await p.waitForSelector('.tile');
-await p.evaluate(() => { localStorage.setItem('pdfstudio.scanMode', 'autocolor'); localStorage.setItem('pdfstudio.scanMode2', '1'); localStorage.removeItem('pdfstudio.keepScanSrc'); });
+await p.evaluate(() => { localStorage.setItem('pdfvista.scanMode', 'autocolor'); localStorage.setItem('pdfvista.scanMode2', '1'); localStorage.removeItem('pdfvista.keepScanSrc'); });
 await p.reload(); await p.waitForSelector('.tile');
 await p.setInputFiles('#fileScan', `${OUT}/record.jpg`); await p.waitForSelector('#sheet [data-act="scan-next"]', { timeout: 20000 }); await p.waitForTimeout(300);
 await p.click('#sheet [data-act="scan-next"]'); await p.waitForSelector('#sheet [data-act="scan-add"]'); await p.click('#sheet [data-act="scan-add"]');

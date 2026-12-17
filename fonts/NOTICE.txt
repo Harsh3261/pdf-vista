@@ -61,3 +61,9 @@ VistaSymbols.ttf / .woff2 — drawing, arrow and check symbols taken from Noto S
 Symbols 2 (Copyright The Noto Project Authors, https://github.com/notofonts), under the SIL Open Font License 1.1
 (https://openfontlicense.org). Changed for PDF Vista: the glyphs put together in one font; position, diameter and
 circularity redrawn. Under the same licence. Built by tools/build-symbols-font.py.
+
+
+script/noto-sans-*.woff — Noto Sans for Devanagari, Gujarati, Bengali, Gurmukhi, Tamil, Telugu, Kannada, Malayalam, Sinhala,
+Arabic, Hebrew, Thai, Lao, Khmer, Myanmar, Armenian, Georgian, Ethiopic, Chinese, Japanese and Korean (Copyright The Noto
+Project Authors), under the SIL Open Font License 1.1 (https://openfontlicense.org), from Fontsource, unmodified. Fetched only
+when a saved PDF needs one of their letters. Built by tools/build-script-fonts.py.

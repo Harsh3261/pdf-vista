@@ -52,7 +52,7 @@ await run('hang', async (p) => {
 });
 // 2.46.1: a plain chooser that never shows (no window, no file, no cancel): said after a moment
 await run('fail', async (p) => {
-  await p.evaluate(() => localStorage.setItem('pdfstudio.plainOpen', '1')); await p.reload(); await p.waitForSelector('.tile');
+  await p.evaluate(() => localStorage.setItem('pdfvista.plainOpen', '1')); await p.reload(); await p.waitForSelector('.tile');
   p.on('filechooser', () => { }); // (taken and never answered: the window that does not show)
   await p.click('#btnOpen'); await p.waitForTimeout(1500);
   ok(!/No file window/.test(await p.evaluate(() => document.querySelector('#toast').textContent)), 'plain chooser not shown: nothing said at first');

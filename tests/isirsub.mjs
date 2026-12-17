@@ -22,7 +22,7 @@ async function run(mobile) {
   const done = async () => { await tap('#sheet [data-act="balloon-done"]'); await p.waitForSelector('#sheet', { state: 'hidden' }); };
   const labels = () => p.evaluate(() => { const { S, state } = window.__pdfstudio; return S.pages.flatMap(e => e.objs.filter(o => o.balloon)).map(o => state.bLabel(o)); });
   const place = async (pi, x, y, desc) => { await tapAt(pi, x, y); await p.waitForSelector('#sheet[data-kind="balloon"]', { timeout: 5000 }); const t = (await p.textContent('#sheetTitle')).trim(); if (desc) { await p.fill('#sheet [data-spec="desc"]', desc); await p.dispatchEvent('#sheet [data-spec="desc"]', 'input'); } await done(); return t; };
-  await p.addInitScript(() => { window.showOpenFilePicker = undefined; try { localStorage.removeItem('pdfstudio.balloonLook'); } catch { } });
+  await p.addInitScript(() => { window.showOpenFilePicker = undefined; try { localStorage.removeItem('pdfvista.balloonLook'); } catch { } });
   await p.goto(BASE); await p.waitForSelector('.tile[data-tile="isir"]');
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), tap('.tile[data-tile="isir"]')]);
   await fc.setFiles(`${OUT}/drawing.pdf`); await p.waitForFunction(() => window.__pdfstudio.S.pages.length === 2); await p.waitForTimeout(700);

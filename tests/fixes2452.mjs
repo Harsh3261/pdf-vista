@@ -8,7 +8,7 @@ const results = []; const ok = (c, m) => { results.push(!!c); console.log((c ? '
 const r = spawnSync('python3', [new URL('./flow-fixture.py', import.meta.url).pathname, `${OUT}/wi.pdf`], { encoding: 'utf8' }); if (r.status) { console.log(r.stderr); process.exit(1); }
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const p = await (await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-await p.goto(BASE); await p.waitForSelector('.tile'); await p.evaluate(() => localStorage.removeItem('pdfstudio.recentTools'));
+await p.goto(BASE); await p.waitForSelector('.tile'); await p.evaluate(() => localStorage.removeItem('pdfvista.recentTools'));
 await p.setInputFiles('#fileOpen', `${OUT}/wi.pdf`); await p.waitForFunction(() => window.__pdfstudio.S.pages.length === 1); await p.waitForTimeout(600);
 const tab = async (id) => { await p.tap(`.tab[data-tab="${id}"]`); await p.waitForSelector('#tray:not([hidden])'); };
 await tab('edit');

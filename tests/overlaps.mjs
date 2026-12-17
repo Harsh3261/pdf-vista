@@ -10,7 +10,7 @@ spawnSync('python3', [new URL('./overlaps-fixture.py', import.meta.url).pathname
 const results = []; const ok = (c, m) => { results.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const p = await (await b.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-await p.addInitScript(() => { try { localStorage.setItem('pdfstudio.editBy', 'line'); } catch { } });
+await p.addInitScript(() => { try { localStorage.setItem('pdfvista.editBy', 'line'); } catch { } });
 await p.goto(BASE); await p.waitForSelector('.tile');
 await p.setInputFiles('#fileOpen', `${OUT}/o.pdf`); await p.waitForFunction(() => window.__pdfstudio.S.pages.length === 1); await p.waitForTimeout(1200);
 const pt = (x, y) => p.evaluate(([x, y]) => { const { S, V } = window.__pdfstudio; const pv = V.views.get(S.pages[0].key); const [vx, vy] = pv.vp.convertToViewportPoint(x, y); const r0 = pv.el.getBoundingClientRect(), sr = V.scroller.getBoundingClientRect(); if (r0.top + vy < sr.top + 90 || r0.top + vy > sr.bottom - 160) { V.scroller.scrollTop += r0.top + vy - (sr.top + sr.height / 2); } const r = pv.el.getBoundingClientRect(); return [r.left + vx, r.top + vy]; }, [x, y]);

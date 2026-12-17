@@ -29,7 +29,7 @@ async function run(mobile) {
   const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 }, acceptDownloads: true, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 3 } : {}) });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.addInitScript(() => { try { localStorage.removeItem('pdfstudio.measureUnit'); } catch { } });
+  await p.addInitScript(() => { try { localStorage.removeItem('pdfvista.measureUnit'); } catch { } });
   const click = async (sel) => { const e = await p.waitForSelector(sel, { state: 'visible', timeout: 10000 }); if (mobile) await e.tap(); else await e.click(); await p.waitForTimeout(200); };
   // photo pixel → screen point on page pi (the photo is the page's base image)
   const scr = (pi, px, py) => p.evaluate(([pi, px, py]) => {
@@ -96,7 +96,7 @@ async function run(mobile) {
   await p.evaluate(() => import('./js/measure.js?v=' + window.__pdfstudio.version).then(M => { const { S } = window.__pdfstudio; const e = S.pages[1]; M.openReference(e.objs.find(o => o.measure?.ref), e); }));
   await setRef('50', 'mm');
   // delete one
-  await p.evaluate((id) => { const { S, V } = window.__pdfstudio; V.selected = id; V.selPage = S.pages[1].key; }, m30);
+  await p.evaluate((id) => { const { S, V } = window.__pdfstudio; V.selected = id; V.selIds = new Set([id]); V.selPage = S.pages[1].key; }, m30);
   await p.evaluate(() => window.__pdfstudio.viewer.redrawAll());
   await p.evaluate(() => import('./js/tools.js?v=' + window.__pdfstudio.version).then(T => T.deleteSelected()));
   await p.waitForTimeout(200);

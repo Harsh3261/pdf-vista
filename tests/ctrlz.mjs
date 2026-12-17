@@ -8,7 +8,7 @@ spawnSync('python3', [new URL('./tables-fixture.py', import.meta.url).pathname, 
 const results = []; const ok = (c, m) => { results.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const p = await (await b.newContext({ viewport: { width: 1280, height: 900 } })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-await p.addInitScript(() => { try { localStorage.removeItem('pdfstudio.editBy'); } catch { } });
+await p.addInitScript(() => { try { localStorage.removeItem('pdfvista.editBy'); } catch { } });
 await p.goto(BASE); await p.waitForSelector('.tile');
 await p.setInputFiles('#fileOpen', `${OUT}/t.pdf`); await p.waitForFunction(() => window.__pdfstudio.S.pages.length === 1); await p.waitForTimeout(900);
 await p.evaluate(() => window.__pdfstudio.setTool('edittext')); await p.waitForTimeout(700);

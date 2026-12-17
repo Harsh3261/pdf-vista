@@ -11,7 +11,7 @@ async function run(mobile) {
   const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 }, acceptDownloads: true, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 3 } : {}) });
   // an older version stored a white fill for shapes
-  await ctx.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('pdfstudio.props', JSON.stringify({ shape: { color: '#e5383b', fill: '#ffffff', width: 2, opacity: 1 } })); sessionStorage.setItem('seeded', '1'); } });
+  await ctx.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('pdfvista.props', JSON.stringify({ shape: { color: '#e5383b', fill: '#ffffff', width: 2, opacity: 1 } })); sessionStorage.setItem('seeded', '1'); } });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   const cdp = mobile ? await ctx.newCDPSession(p) : null;
   await p.goto(BASE); await p.waitForSelector('.tile');
@@ -48,7 +48,7 @@ async function run(mobile) {
   if (fillSw) { await fillSw.click(); await p.waitForTimeout(150); }
   await scrollTo(0); const a2 = await at(0, 0.1, 0.1), c2 = await at(0, 0.25, 0.25); await drag(a2, c2);
   const filled = await p.evaluate(() => window.__pdfstudio.S.pages[0].objs.filter(x => x.type === 'shape').pop().fill);
-  const stored = await p.evaluate(() => JSON.parse(localStorage.getItem('pdfstudio.props') || '{}').shape?.fill ?? null);
+  const stored = await p.evaluate(() => JSON.parse(localStorage.getItem('pdfvista.props') || '{}').shape?.fill ?? null);
   ok(!!fillSw && filled === '#ffffff' && stored === null, `${tag} fill only when chosen (next circle filled ${filled}); never stored (saved setting: ${stored})`);
   await p.evaluate(() => window.__pdfstudio.setTool('select'));
   // saved PDF: the unfilled circle/rectangle carry no interior colour
@@ -65,7 +65,7 @@ for a in PdfReader(sys.argv[1]).pages[0].get('/Annots', []):
   // ---- Photo Report ----
   await p.evaluate(() => { window.__pdfstudio.S.dirty = false; });
   await p.reload(); await p.waitForSelector('.tile');
-  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('pdfstudio.props') || '{}').shape?.fill ?? null) === null, `${tag} after a restart the tool starts without fill`);
+  ok(await p.evaluate(() => JSON.parse(localStorage.getItem('pdfvista.props') || '{}').shape?.fill ?? null) === null, `${tag} after a restart the tool starts without fill`);
   await p.click('.tile[data-tile="report"]'); await p.fill('#sheet input[aria-label="Report title"]', 'Shapes');
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('#sheet [data-act="first-photo"]')]); await fc.setFiles([PH]);
   await p.waitForFunction(() => window.__pdfstudio.S.pages.length === 2); await p.waitForTimeout(600);

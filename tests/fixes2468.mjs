@@ -9,7 +9,7 @@ const results = []; const ok = (c, m) => { results.push(!!c); console.log((c ? '
 spawnSync('python3', ['-c', `from reportlab.pdfgen import canvas\nc = canvas.Canvas('${OUT}/a.pdf')\nfor i in range(12): c.drawString(72, 720 - 20 * i, 'Drawing note line %d with a dimension 25.4 mm' % i)\nc.save()`]);
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true, serviceWorkers: 'block' });
-await ctx.addInitScript(() => { try { localStorage.removeItem('pdfstudio.balloonLook'); localStorage.removeItem('pdfstudio.props'); } catch { } });
+await ctx.addInitScript(() => { try { localStorage.removeItem('pdfvista.balloonLook'); localStorage.removeItem('pdfvista.props'); } catch { } });
 const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
 await p.goto(BASE); await p.waitForSelector('.tile'); await p.setInputFiles('#fileOpen', `${OUT}/a.pdf`); await p.waitForFunction(() => window.__pdfstudio.S.pages.length === 1); await p.waitForTimeout(800);
 const v = await p.evaluate(() => [...document.querySelectorAll('script[type=module]')].map(s => s.src).find(s => /app\.js/.test(s))?.split('v=')[1] || '');
@@ -26,9 +26,9 @@ ok(m && m.alpha === 0.3 && m.ink === m.color, `a new number takes it, faint fill
 await select(m.id); await p.waitForTimeout(200); await setRange('Fill', 0.8); await p.waitForTimeout(200); m = await last('marker');
 ok(m.alpha === 0.8 && m.ink === '#ffffff', 'a selected number: its fill from the bar (strong again: white figure)');
 // Balloon tool: fill for new balloons, also with "Later" (no sheet)
-await p.evaluate(() => { localStorage.setItem('pdfstudio.balloonAsk', 'later'); }); await p.evaluate(() => window.__pdfstudio.setTool('balloon')); await p.waitForTimeout(250);
+await p.evaluate(() => { localStorage.setItem('pdfvista.balloonAsk', 'later'); }); await p.evaluate(() => window.__pdfstudio.setTool('balloon')); await p.waitForTimeout(250);
 ok(await setRange('Fill', 0.4), 'Balloon tool: a Fill setting in its bar');
-ok(await p.evaluate(() => JSON.parse(localStorage.getItem('pdfstudio.balloonLook') || '{}').alpha) === 0.4, '…kept for the next balloons');
+ok(await p.evaluate(() => JSON.parse(localStorage.getItem('pdfvista.balloonLook') || '{}').alpha) === 0.4, '…kept for the next balloons');
 await p.evaluate(async (v) => { const st = await import(`./js/state.js?v=${v}`); st.balloonNext.ask = false; }, v);
 await tapAt(150, 600); const bl = await p.evaluate(() => { const o = window.__pdfstudio.S.pages[0].objs.find(o => o.balloon); return o && { alpha: o.alpha, sheet: !document.querySelector('#sheet').hidden }; });
 ok(bl && bl.alpha === 0.4 && !bl.sheet, `a balloon placed with "Later": no sheet, and the fill set in the bar (${bl?.alpha})`);
