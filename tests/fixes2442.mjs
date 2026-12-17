@@ -46,7 +46,7 @@ const FAKE = (torch) => {
 };
 for (const torch of [false, true]) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  await ctx.addInitScript(FAKE, torch); await ctx.addInitScript(() => { try { localStorage.setItem('pdfstudio.camReview', '0'); } catch { } });
+  await ctx.addInitScript(FAKE, torch); await ctx.addInitScript(() => { try { localStorage.setItem('pdfvista.camReview', '0'); } catch { } });
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(BASE); await p.waitForSelector('.tile');
   await p.click('.tile[data-tile="scan"]'); await p.waitForFunction(() => window.__pdfstudio.Scan.Live.liveState()?.running, null, { timeout: 8000 }); await p.waitForTimeout(800);
   const vis = await p.isVisible('[data-act="cam-flash"]');
@@ -57,14 +57,14 @@ for (const torch of [false, true]) {
   ok(on, `Auto: a dim page – the light turned on by itself (${Date.now() - t0} ms)`);
   ok(await p.getAttribute('[data-act="cam-flash"]', 'aria-pressed') === 'true', 'the button lit while the light is on');
   await p.tap('[data-act="cam-flash"]'); await p.waitForTimeout(200);
-  ok(/On/.test(await p.textContent('[data-act="cam-flash"]')) && await p.evaluate(() => window.__torch.on && localStorage.getItem('pdfstudio.flash') === 'on'), 'tap: On (remembered)');
+  ok(/On/.test(await p.textContent('[data-act="cam-flash"]')) && await p.evaluate(() => window.__torch.on && localStorage.getItem('pdfvista.flash') === 'on'), 'tap: On (remembered)');
   await p.tap('[data-act="cam-flash"]'); await p.waitForTimeout(200);
   ok(/Off/.test(await p.textContent('[data-act="cam-flash"]')) && await p.evaluate(() => !window.__torch.on), 'tap: Off – the light goes off');
   await p.waitForTimeout(2000); ok(await p.evaluate(() => !window.__torch.on), 'Off: it stays off on the dim page');
   await p.tap('[data-act="cam-flash"]'); await p.waitForTimeout(200);
-  ok(/Auto/.test(await p.textContent('[data-act="cam-flash"]')) && await p.evaluate(() => localStorage.getItem('pdfstudio.flash') === 'auto'), 'tap: back to Auto');
+  ok(/Auto/.test(await p.textContent('[data-act="cam-flash"]')) && await p.evaluate(() => localStorage.getItem('pdfvista.flash') === 'auto'), 'tap: back to Auto');
   // reopened with On chosen: the light comes on at once
-  await p.evaluate(() => localStorage.setItem('pdfstudio.flash', 'on')); await p.evaluate(() => document.querySelector('[data-act="cam-close"]').click()); await p.waitForTimeout(600);
+  await p.evaluate(() => localStorage.setItem('pdfvista.flash', 'on')); await p.evaluate(() => document.querySelector('[data-act="cam-close"]').click()); await p.waitForTimeout(600);
   await p.evaluate(() => { window.__torch.on = false; document.querySelector('.tile[data-tile="scan"]').click(); }); await p.waitForFunction(() => window.__pdfstudio.Scan.Live.liveState()?.running, null, { timeout: 8000 });
   ok(await p.waitForFunction(() => window.__torch.on, null, { timeout: 3000 }).then(() => true).catch(() => false), 'On remembered: the light on as the camera opens');
   await ctx.close();

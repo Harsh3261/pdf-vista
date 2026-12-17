@@ -1,9 +1,9 @@
-// Appearance: Auto (follows the phone's light/dark setting), Light or Dark. Stored on this device. index.html applies it
+// Appearance: Dark (how the app starts), Light, or Auto (follows the device's light/dark setting). Stored on this device. index.html applies it
 // before the first paint; this module switches it live and keeps Auto in step with the phone.
-import { el, $ } from './lib.js?v=1.7.0';
-import { icon } from './icons.js?v=1.7.0';
+import { el, $ } from './lib.js?v=1.7.1';
+import { icon } from './icons.js?v=1.7.1';
 const KEY = 'pdfvista.theme', mq = matchMedia('(prefers-color-scheme: light)');
-export const pref = () => { try { return localStorage.getItem(KEY) || 'auto'; } catch { return 'auto'; } };
+export const pref = () => { try { return localStorage.getItem(KEY) || 'dark'; } catch { return 'dark'; } };
 export const current = () => document.documentElement.dataset.theme;
 function syncHeaderBtn() {
   const b = $('#btnTheme'); if (!b) return;
@@ -19,7 +19,7 @@ export function apply() {
   const sb = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]'); if (sb) sb.content = light ? 'default' : 'black-translucent';
   syncHeaderBtn();
 }
-export function set(p) { try { if (p === 'auto') localStorage.removeItem(KEY); else localStorage.setItem(KEY, p); } catch { } apply(); render(); }
+export function set(p) { try { localStorage.setItem(KEY, p); } catch { } apply(); render(); }
 export function toggle() { set(current() === 'light' ? 'dark' : 'light'); }
 mq.addEventListener?.('change', () => { if (pref() === 'auto') apply(); });
 // the switch on the start screen

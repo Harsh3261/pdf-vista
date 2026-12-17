@@ -16,7 +16,7 @@ const scanOne = async () => { await p.setInputFiles('#fileScan', `${OUT}/pg.jpg`
   await p.waitForFunction((n) => window.__pdfstudio.S.pages.length === n + 1, n, { timeout: 30000 }); await p.waitForTimeout(300); };
 const save = async (name) => { await p.click('#btnSave'); await p.waitForSelector('.save-status.ok', { timeout: 60000 }); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('.save-actions .btn:has-text("Download")')]); const f = `${OUT}/${name}`; await dl.saveAs(f); await p.click('#sheetClose').catch(() => { }); await p.waitForTimeout(200); return f; };
 const fresh = async () => { await p.goto(BASE); await p.waitForSelector('.tile'); };
-await fresh(); await p.evaluate(() => { localStorage.setItem('pdfstudio.scanMode', 'autocolor'); localStorage.setItem('pdfstudio.scanMode2', '1'); localStorage.removeItem('pdfstudio.keepScanSrc'); }); await fresh();
+await fresh(); await p.evaluate(() => { localStorage.setItem('pdfvista.scanMode', 'autocolor'); localStorage.setItem('pdfvista.scanMode2', '1'); localStorage.removeItem('pdfvista.keepScanSrc'); }); await fresh();
 await scanOne(); await scanOne();
 // page 2 gets a note written on it
 await p.evaluate(() => { const { S } = window.__pdfstudio; S.pages[1].objs.push({ id: 'n1', type: 'text', text: 'Checked', rect: [100, 100, 260, 130], size: 14, color: '#c00000', font: 'sans' }); });
@@ -41,20 +41,20 @@ ok(after.mode === 'gray', `the look changed after reopening (${after.mode})`);
 const f2 = await save('again.pdf');
 ok((fs.readFileSync(f2).toString('latin1').match(/PDFStudioScan/g) || []).length === 1, 'saved again: still kept');
 // a black & white page
-await fresh(); await p.evaluate(() => localStorage.setItem('pdfstudio.scanMode', 'bw')); await fresh(); await scanOne();
+await fresh(); await p.evaluate(() => localStorage.setItem('pdfvista.scanMode', 'bw')); await fresh(); await scanOne();
 const f3 = await save('bw.pdf'); await fresh(); await p.setInputFiles('#fileOpen', f3); await p.waitForFunction(() => window.__pdfstudio.S.pages.length === 1, null, { timeout: 20000 }); await p.waitForTimeout(1000);
 const bw = await p.evaluate(() => { const e = window.__pdfstudio.S.pages[0]; const a = window.__pdfstudio.S.assets.get(e.objs[0]?.asset); return { scan: !!e.scan, mode: e.look?.mode, bw: !!a?.bw, mime: a?.mime }; });
 ok(bw.scan && bw.mode === 'bw' && bw.bw && bw.mime === 'image/png', `black & white: back as a scanned page (${JSON.stringify(bw)})`);
 // turned off in the Save sheet (its tick box)
-await fresh(); await p.evaluate(() => localStorage.setItem('pdfstudio.scanMode', 'autocolor')); await fresh(); await scanOne();
+await fresh(); await p.evaluate(() => localStorage.setItem('pdfvista.scanMode', 'autocolor')); await fresh(); await scanOne();
 await p.click('#btnSave'); await p.waitForSelector('.save-status.ok', { timeout: 60000 });
 ok(await p.isChecked('#sheet [data-act="keep-scan-src"]'), 'the Save sheet offers keeping the scanned photos (ticked)');
 const before = await p.textContent('.save-status'); await p.uncheck('#sheet [data-act="keep-scan-src"]'); await p.waitForTimeout(200); await p.waitForSelector('.save-status.ok', { timeout: 60000 });
 console.log('size ticked → unticked:', before.trim(), '→', (await p.textContent('.save-status')).trim());
 const [dl] = await Promise.all([p.waitForEvent('download'), p.click('.save-actions .btn:has-text("Download")')]); const f4 = `${OUT}/off.pdf`; await dl.saveAs(f4); await p.click('#sheetClose').catch(() => { });
 const s4 = fs.statSync(f4).size, s1 = fs.statSync(f1).size;
-ok(!/PDFStudioScan/.test(fs.readFileSync(f4).toString('latin1')) && await p.evaluate(() => localStorage.getItem('pdfstudio.keepScanSrc') === '0'), `unticked (and remembered): no original in the file (${Math.round(s4 / 1024)} KB for 1 page; with originals ${Math.round(s1 / 1024)} KB for 2)`);
-await p.evaluate(() => localStorage.removeItem('pdfstudio.keepScanSrc'));
+ok(!/PDFStudioScan/.test(fs.readFileSync(f4).toString('latin1')) && await p.evaluate(() => localStorage.getItem('pdfvista.keepScanSrc') === '0'), `unticked (and remembered): no original in the file (${Math.round(s4 / 1024)} KB for 1 page; with originals ${Math.round(s1 / 1024)} KB for 2)`);
+await p.evaluate(() => localStorage.removeItem('pdfvista.keepScanSrc'));
 ok(!errs.length, `no page errors ${errs.join('; ')}`);
 await b.close();
 const fl = results.filter(r => !r).length; console.log(`fixes2448: ${results.length - fl}/${results.length} passed`); process.exit(fl ? 1 : 0);

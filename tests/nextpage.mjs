@@ -16,7 +16,7 @@ for (const mobile of [false, true]) {
   const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 }, acceptDownloads: true, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 3 } : {}) });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.addInitScript(() => { try { localStorage.removeItem('pdfstudio.editBy'); } catch { } });
+  await p.addInitScript(() => { try { localStorage.removeItem('pdfvista.editBy'); } catch { } });
   await p.goto(BASE); await p.waitForSelector('.tile');
   await p.setInputFiles('#fileOpen', `${OUT}/n.pdf`); await p.waitForFunction(() => window.__pdfstudio.S.pages.length === 2); await p.waitForTimeout(1200);
   await p.evaluate(() => window.__pdfstudio.setTool('edittext')); await p.waitForTimeout(800);

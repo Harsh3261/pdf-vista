@@ -39,7 +39,7 @@ const errs = [];
   await ctx.route('**/__fx/*', rt => rt.fulfill({ path: `${OUT}/${rt.request().url().split('/').pop()}` }));
   await ctx.addInitScript(() => { const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1440; const g = cv.getContext('2d'); const im = new Image(); im.onload = () => { const dr = () => { g.fillStyle = '#555'; g.fillRect(0, 0, 1920, 1440); g.drawImage(im, 560, 120, 800, 1066); }; setInterval(dr, 33); dr(); }; im.src = '/__fx/page.jpg';
     if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', { value: {}, configurable: true }); delete window.ImageCapture; navigator.mediaDevices.getUserMedia = async () => cv.captureStream(30);
-    try { localStorage.setItem('pdfstudio.camReview', '1'); localStorage.setItem('pdfstudio.flash', 'off'); } catch { } });
+    try { localStorage.setItem('pdfvista.camReview', '1'); localStorage.setItem('pdfvista.flash', 'off'); } catch { } });
   const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(BASE); await p.waitForSelector('.tile');
   await p.click('.tile[data-tile="scan"]'); await p.waitForFunction(() => window.__pdfstudio.Scan.Live.liveState()?.running, null, { timeout: 8000 });
   await p.click('[data-act="cam-auto"]'); await p.waitForFunction(() => window.__pdfstudio.Scan.Live.liveState()?.shown, null, { timeout: 30000 }).catch(() => { }); await p.waitForTimeout(500);

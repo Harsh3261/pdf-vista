@@ -16,7 +16,7 @@ let r = sh('python3', [new URL('./fixes2436-fixture.py', import.meta.url).pathna
 const pageText = (f, n) => sh('pdftotext', ['-f', String(n), '-l', String(n), '-layout', f, '-']).stdout;
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
-await ctx.addInitScript(() => { try { localStorage.removeItem('pdfstudio.editBy'); } catch { } });
+await ctx.addInitScript(() => { try { localStorage.removeItem('pdfvista.editBy'); } catch { } });
 const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
 await p.goto(BASE); await p.waitForSelector('.tile');
 await p.setInputFiles('#fileOpen', `${OUT}/g.pdf`); await p.waitForFunction(() => window.__pdfstudio.S.pages.length === 3); await p.waitForTimeout(1000);

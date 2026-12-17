@@ -13,7 +13,7 @@ for (const mobile of [false, true]) {
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.addInitScript(() => { window.showOpenFilePicker = undefined; });
   await p.goto(BASE); await p.waitForSelector('.tile[data-tile="isir"]');
-  await p.evaluate(() => localStorage.removeItem('pdfstudio.balloonAsk'));
+  await p.evaluate(() => localStorage.removeItem('pdfvista.balloonAsk'));
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click('.tile[data-tile="isir"]')]);
   await fc.setFiles('/tmp/isir/drawing.pdf'); await p.waitForFunction(() => window.__pdfstudio.S.pages.length === 2); await p.waitForTimeout(700);
   await p.evaluate(() => window.__pdfstudio.setTool('balloon')); await p.waitForTimeout(300);
@@ -32,7 +32,7 @@ for (const mobile of [false, true]) {
   await tapAt(200, 300); s = await st();
   ok(s.open && s.title === 'Balloon 2' && s.n === 3, `${tag} a tap on balloon 2 opens its sheet (no new balloon)`);
   await p.click('#sheet [data-act="balloon-done"]'); await p.waitForTimeout(300);
-  ok(await p.evaluate(() => localStorage.getItem('pdfstudio.balloonAsk')) === 'later', `${tag} the choice is kept on the device`);
+  ok(await p.evaluate(() => localStorage.getItem('pdfvista.balloonAsk')) === 'later', `${tag} the choice is kept on the device`);
   await press('#propbar [data-bask="true"]'); await tapAt(300, 250); s = await st();
   ok(s.open && s.title === 'Balloon 4', `${tag} Spec sheet: Ask — the next balloon opens its sheet again`);
   ok(!errs.length, `${tag} no page errors ${errs.join('; ')}`);

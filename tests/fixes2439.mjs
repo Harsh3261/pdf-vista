@@ -15,7 +15,7 @@ c.drawString(200, 500, 'XXXXXXXX'); c.setFont('Helvetica', 11); c.drawString(200
 c.showPage(); c.save()`]); if (r.status) { console.log(r.stderr); process.exit(1); }
 const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
 const ctx = await b.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
-await ctx.addInitScript(() => { try { localStorage.removeItem('pdfstudio.balloonLook'); localStorage.setItem('pdfstudio.balloonAsk', 'ask'); } catch { } });
+await ctx.addInitScript(() => { try { localStorage.removeItem('pdfvista.balloonLook'); localStorage.setItem('pdfvista.balloonAsk', 'ask'); } catch { } });
 const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
 await p.goto(BASE); await p.waitForSelector('.tile');
 await p.setInputFiles('#fileOpen', `${OUT}/d.pdf`); await p.waitForFunction(() => window.__pdfstudio.S.pages.length === 1); await p.waitForTimeout(800);

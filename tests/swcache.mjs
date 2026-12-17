@@ -22,7 +22,7 @@ const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
 const got = []; ctx.on('request', (r) => got.push(new URL(r.url()).pathname.replace(/^\//, '')));
 const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
 const cacheState = () => p.evaluate(async () => {
-  const a = await caches.open('pdfstudio-assets'), keys = (await a.keys()).map(r => r.url.split('/__file__/')[1]);
+  const a = await caches.open('pdfvista-assets'), keys = (await a.keys()).map(r => r.url.split('/__file__/')[1]);
   return { caches: await caches.keys(), files: keys.length, css: keys.filter(k => /\/css\/app\.css$/.test(k)) };
 });
 const settle = async (want) => { for (let i = 0; i < 120; i++) { const s = await cacheState(); if (s.files >= want) return s; await p.waitForTimeout(500); } return cacheState(); };
@@ -31,7 +31,7 @@ await p.waitForFunction(async () => !!(await navigator.serviceWorker.getRegistra
 await p.reload(); await p.waitForSelector('.tile'); // controlled by A's worker now; it fills the cache in the background
 const nA = (fs.readFileSync(A + '/sw.js', 'utf8').match(/const HASH = (\{.*\});/) ? Object.keys(JSON.parse(fs.readFileSync(A + '/sw.js', 'utf8').match(/const HASH = (\{.*\});/)[1])).length : 0);
 const sA = await settle(nA);
-ok(sA.files === nA && sA.caches.includes('pdfstudio-assets'), `release ${vA}: all ${sA.files} files kept by fingerprint in the shared cache (${sA.caches.join(', ')})`);
+ok(sA.files === nA && sA.caches.includes('pdfvista-assets'), `release ${vA}: all ${sA.files} files kept by fingerprint in the shared cache (${sA.caches.join(', ')})`);
 const fontsA = got.filter(u => /\.woff2$/.test(u)).length; // first visit (page + worker requests)
 
 // the site moves to B; reopen (as after a day away). "Downloaded" = requests that reached the server (its access log).

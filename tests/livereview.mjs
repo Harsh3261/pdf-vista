@@ -38,7 +38,7 @@ async function session(mobile) {
   const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
   const ctx = await b.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 }, acceptDownloads: true, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 3, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' } : {}) });
   await ctx.addInitScript(FAKE);
-  await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('rv')) { localStorage.setItem('pdfstudio.camReview', '0'); sessionStorage.setItem('rv', '1'); } } catch { } });
+  await ctx.addInitScript(() => { try { if (!sessionStorage.getItem('rv')) { localStorage.setItem('pdfvista.camReview', '0'); sessionStorage.setItem('rv', '1'); } } catch { } });
   await ctx.route('**/__live/*', (r) => r.fulfill({ path: `${DIR}/${r.request().url().split('/').pop()}`, contentType: 'image/jpeg' }));
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
   await p.goto(BASE); await p.waitForSelector('.tile');
@@ -55,11 +55,11 @@ const grey = (p) => p.evaluate(() => { const c = document.querySelector('.cam-re
 for (const mobile of [false, true]) {
   const tag = mobile ? '[phone touch]' : '[desktop]';
   const { b, p, errs, st, show, tap, until } = await session(mobile);
-  await p.evaluate(() => localStorage.removeItem('pdfstudio.camReview'));
+  await p.evaluate(() => localStorage.removeItem('pdfvista.camReview'));
   await show('desk');
   await tap('.tile[data-tile="scan"]');
   await until(s => s?.running && s.vw === 1920, 6000);
-  ok((await st()).review && /Check each page: on/.test(await p.textContent('[data-act="cam-review"]')), `${tag} "Check each page" is on by default`);
+  ok((await st()).review && /Review/.test(await p.textContent('[data-act="cam-review"]')), `${tag} "Check each page" is on by default`);
   await show('A');
   let [s] = await until(s => s.reviewing, 6000);
   const n0 = await p.evaluate(() => window.__pdfstudio.S.pages.length);
@@ -115,14 +115,14 @@ for (const mobile of [false, true]) {
   // off → continuous, remembered
   await p.evaluate(() => window.__pdfstudio.Scan.Live.openLive()); await until(s => s?.running, 6000);
   await tap('[data-act="cam-review"]');
-  ok(!(await st()).review && /off/.test(await p.textContent('[data-act="cam-review"]')), `${tag} "Check each page" turned off`);
+  ok(!(await st()).review && /Quick/.test(await p.textContent('[data-act="cam-review"]')), `${tag} "Check each page" turned off`);
   await p.evaluate(() => window.__pdfstudio.Scan.Live.closeLive()); await p.waitForTimeout(300);
   await p.evaluate(() => window.__pdfstudio.Scan.Live.openLive()); await until(s => s?.running, 6000);
   ok(!(await st()).review, `${tag} …and remembered next time`);
   await show('hand'); await p.waitForTimeout(500); await show('A');
   [s] = await until(s => s.count === 1, 6000);
   ok(s.count === 1 && !s.reviewing, `${tag} with it off, pages are added straight away`);
-  await p.evaluate(() => { window.__pdfstudio.Scan.Live.closeLive(); localStorage.removeItem('pdfstudio.camReview'); }); await p.waitForTimeout(300); await offerOCR(p);
+  await p.evaluate(() => { window.__pdfstudio.Scan.Live.closeLive(); localStorage.removeItem('pdfvista.camReview'); }); await p.waitForTimeout(300); await offerOCR(p);
   // Photo Report camera
   await p.evaluate(() => { window.__pdfstudio.S.dirty = false; }); await p.goto(BASE); await p.waitForSelector('.tile');
   await p.evaluate(async (names) => { for (const n of names) await window.__cam.load(n, `/__live/${n}.jpg`); }, NAMES);
