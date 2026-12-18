@@ -4,7 +4,7 @@ const { chromium } = await import(process.env.PW || '/home/claude/deps/node_modu
 const BASE = process.argv[2] || 'http://localhost:8080/';
 const PH = [process.env.PHOTO1 || 'icons/icon-512.png', process.env.PHOTO2 || 'icons/icon-192.png', process.env.PHOTO1 || 'icons/icon-512.png'];
 const results = []; const ok = (c, m) => { results.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + m); };
-const LONG = 'This description is deliberately long to check the fit warning. '.repeat(13).trim();
+const LONG = 'This description is deliberately long to check the fit warning. '.repeat(22).trim();
 async function run(mobile) {
   const tag = mobile ? '[phone touch]' : '[desktop]';
   const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
