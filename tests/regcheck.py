@@ -11,7 +11,7 @@ COL = {  # item -> (pixel test, how far its paint may extend past its box at zoo
     'line':          (lambda r, g, b: b > 160 and r < 70 and g < 70, 14.0),   # arrow head reaches past the end point
     'marker':        (lambda r, g, b: r > 190 and b > 190 and g < 90, 1.5),
     'stamp':         (lambda r, g, b: r > 210 and 95 < g < 180 and b < 70, 2.0),
-    'image:sig':     (lambda r, g, b: r < 60 and 85 < g < 170 and 85 < b < 170 and abs(g - b) < 30, 1.0),
+    'image:sig':     (lambda r, g, b: 90 < r < 175 and g < 70 and 110 < b < 205 and b > r, 1.0),
     'photo':         (None, 0),
 }
 MIN_COVER = {'text': 0.45, 'image:sig': 0.5}  # thin strokes: anti-aliasing eats the ends

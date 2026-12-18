@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 const { chromium } = await import(process.env.PW || '/home/claude/deps/node_modules/playwright/index.mjs');
 const BASE = process.argv[2] || 'http://localhost:8080/';
-const PH = process.env.PHOTO1 || 'icons/icon-512.png';
+const PH = process.env.PHOTO1 || new URL('./photo.png', import.meta.url).pathname;
 const results = []; const ok = (c, m) => { results.push(!!c); console.log((c ? 'PASS ' : 'FAIL ') + m); };
 async function run(mobile) {
   const tag = mobile ? '[phone touch]' : '[desktop]';

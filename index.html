@@ -6,26 +6,26 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="PDF Vista">
-<meta name="theme-color" content="#0d0d10">
+<meta name="theme-color" content="#071619">
 <meta name="description" content="PDF Vista – view, edit, annotate, fill, sign, OCR, compare and convert PDFs entirely on your device.">
 <title>PDF Vista</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preload" href="fonts/inter-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/space-grotesk-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
 <script>/* theme before the first paint (no flash): Auto follows the device's light/dark setting */
 (function () { try { var p = localStorage.getItem('pdfvista.theme') || 'dark', l = p === 'light' || (p === 'auto' && matchMedia('(prefers-color-scheme: light)').matches), d = document;
-  d.documentElement.dataset.theme = l ? 'light' : 'dark'; d.querySelector('meta[name="theme-color"]').content = l ? '#f4f1ea' : '#0d0d10';
+  d.documentElement.dataset.theme = l ? 'light' : 'dark'; d.querySelector('meta[name="theme-color"]').content = l ? '#eff5f4' : '#071619';
   d.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]').content = l ? 'default' : 'black-translucent'; } catch (e) { } })();
 </script>
-<link rel="stylesheet" href="css/app.css?v=1.8.0">
+<link rel="stylesheet" href="css/app.css?v=1.9.0">
 </head>
 <body>
 <div id="app">
   <header id="top">
     <button type="button" class="brand" id="btnHome" aria-label="PDF Vista – start screen" title="Start screen">
-      <svg viewBox="0 0 32 32" class="logo" aria-hidden="true"><path class="logo-pg" d="M8.5 4h9.5l6 6v16.5a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 7 26.5v-21A1.5 1.5 0 0 1 8.5 4z" fill="#f7f4ec"/><path d="M18 4v4.5a1.5 1.5 0 0 0 1.5 1.5H24z" fill="#f08a4b"/><circle cx="12.2" cy="13.5" r="1.6" fill="#eab346"/><path d="M9.5 23.8l4.4-5.6 3.1 3.5 2.5-3 3.3 5.1z" fill="#b84a14"/><path d="M9.5 23.8h13.3" stroke="#171512" stroke-opacity=".22" stroke-width="1.2" stroke-linecap="round"/></svg>
+      <svg viewBox="0 0 32 32" class="logo" aria-hidden="true"><defs><clipPath id="lgp"><path d="M8.5 4H18l6 6v16.5a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 7 26.5v-21A1.5 1.5 0 0 1 8.5 4z"/></clipPath></defs><path class="logo-pg" d="M8.5 4H18l6 6v16.5a1.5 1.5 0 0 1-1.5 1.5h-14A1.5 1.5 0 0 1 7 26.5v-21A1.5 1.5 0 0 1 8.5 4z" fill="#eef6f4"/><g clip-path="url(#lgp)"><circle cx="15.6" cy="15.8" r="3.3" fill="#f08a4b"/><path d="M6 20.5l4.200-4 2.8 2.6 3.400-4.200 3.6 4 5-2.200V30H6z" fill="#5fa3a6"/><path d="M6 23l5-2.8 4 2.3 4.200-3.200 6 3.400V30H6z" fill="#1f6770"/><path d="M6 25.8l6-1.8 5 1.5 8-2V30H6z" fill="#0c2f36"/></g><path d="M18 4v4.5a1.5 1.5 0 0 0 1.5 1.5H24z" fill="#f3a673"/></svg>
       <span class="bname">PDF Vista</span>
     </button>
     <button class="ib" id="btnOpen" type="button" title="Open PDF (Ctrl+O)" aria-label="Open PDF"></button>
@@ -58,6 +58,7 @@
     <div id="scroller" tabindex="-1">
       <div id="pages"></div>
       <section id="empty">
+        <div class="scene" aria-hidden="true"><svg viewBox="0 0 2400 220" preserveAspectRatio="xMidYMax slice"><circle class="sun" cx="1352" cy="86" r="40"/><path class="r1" d="M0 220L0 86.4 30 91.6 60 86.2 90 73.7 120 64.6 150 63.0 180 63.5 210 62.2 240 63.5 270 72.1 300 83.4 330 88.8 360 87.5 390 88.8 420 98.7 450 112.2 480 121.2 510 125.8 540 131.1 570 135.9 600 132.5 630 118.2 660 101.5 690 92.3 720 90.3 750 87.6 780 81.8 810 78.2 840 79.6 870 80.2 900 74.1 930 65.8 960 64.8 990 72.9 1020 81.2 1050 83.1 1080 81.3 1110 81.3 1140 81.2 1170 75.1 1200 64.8 1230 60.6 1260 67.9 1290 80.7 1320 89.7 1350 94.5 1380 101.3 1410 110.8 1440 116.4 1470 115.5 1500 114.6 1530 120.8 1560 130.2 1590 132.6 1620 124.5 1650 112.9 1680 103.4 1710 93.4 1740 79.3 1770 66.0 1800 62.4 1830 68.5 1860 74.7 1890 73.8 1920 69.9 1950 70.0 1980 73.2 2010 73.6 2040 71.1 2070 72.9 2100 82.1 2130 90.7 2160 90.3 2190 82.6 2220 77.1 2250 77.7 2280 79.9 2310 80.7 2340 85.3 2370 98.5 2400 115.0L2400 220z"/><path class="r2" d="M0 220L0 155.0 30 157.9 60 145.2 90 129.6 120 119.5 150 107.7 180 99.7 210 105.6 240 113.5 270 110.1 300 106.2 330 109.4 360 110.3 390 109.7 420 117.2 450 123.1 480 115.9 510 108.5 540 112.4 570 118.8 600 125.7 630 141.1 660 155.1 690 153.9 720 148.0 750 148.9 780 147.1 810 138.9 840 134.2 870 128.3 900 110.8 930 94.6 960 93.8 990 98.7 1020 101.7 1050 110.0 1080 118.6 1110 115.1 1140 109.1 1170 114.6 1200 121.7 1230 121.7 1260 123.7 1290 127.6 1320 123.4 1350 120.3 1380 131.9 1410 147.0 1440 152.5 1470 155.2 1500 156.0 1530 144.8 1560 129.5 1590 125.2 1620 123.4 1650 112.5 1680 102.1 1710 97.9 1740 91.5 1770 88.0 1800 99.9 1830 116.4 1860 121.5 1890 122.2 1920 125.4 1950 122.8 1980 118.1 2010 124.6 2040 134.7 2070 133.8 2100 130.3 2130 134.1 2160 136.8 2190 137.8 2220 147.4 2250 156.9 2280 150.0 2310 135.0 2340 124.8 2370 113.6 2400 101.0L2400 220z"/><path class="r3" d="M0 220L0 152.6 30 154.4 60 156.1 90 146.7 120 145.4 150 151.3 180 148.0 210 146.2 240 143.2 270 136.5 300 146.7 330 163.9 360 172.1 390 181.2 420 182.8 450 177.0 480 180.9 510 179.2 540 165.4 570 156.0 600 145.0 630 139.0 660 149.2 690 153.5 720 149.4 750 149.8 780 145.2 810 144.3 840 153.1 870 151.2 900 147.1 930 153.2 960 158.9 990 172.1 1020 188.6 1050 186.7 1080 180.0 1110 176.3 1140 166.1 1170 161.8 1200 157.6 1230 141.9 1260 135.5 1290 139.8 1320 143.1 1350 153.5 1380 157.5 1410 148.1 1440 147.7 1470 151.6 1500 152.6 1530 160.7 1560 162.7 1590 160.0 1620 171.6 1650 182.6 1680 185.7 1710 187.3 1740 174.4 1770 157.2 1800 153.6 1830 147.9 1860 141.1 1890 140.7 1920 134.8 1950 136.4 1980 151.6 2010 157.9 2040 159.0 2070 159.4 2100 151.3 2130 152.9 2160 164.8 2190 167.2 2220 170.1 2250 174.6 2280 172.8 2310 179.6 2340 185.0 2370 172.7 2400 159.5L2400 220z"/><path class="r4" d="M0 220L0 178.8 30 175.5 60 179.0 90 185.5 120 189.9 150 194.2 180 199.5 210 201.7 240 199.3 270 198.4 300 201.7 330 204.1 360 202.8 390 201.4 420 201.4 450 199.2 480 195.6 510 196.4 540 201.5 570 204.1 600 202.2 630 200.0 660 197.5 690 191.6 720 185.1 750 183.6 780 185.1 810 183.8 840 180.7 870 180.7 900 182.8 930 184.0 960 187.3 990 195.5 1020 203.7 1050 205.9 1080 204.8 1110 204.8 1140 204.0 1170 200.8 1200 199.5 1230 202.2 1260 203.3 1290 199.6 1320 196.0 1350 196.0 1380 196.3 1410 195.3 1440 196.6 1470 199.6 1500 198.1 1530 191.1 1560 185.3 1590 183.1 1620 181.0 1650 179.3 1680 181.8 1710 186.6 1740 188.0 1770 187.3 1800 190.5 1830 197.1 1860 202.0 1890 205.3 1920 209.7 1950 211.8 1980 207.5 2010 201.1 2040 198.8 2070 199.0 2100 197.6 2130 196.4 2160 197.8 2190 197.6 2220 193.3 2250 190.2 2280 192.0 2310 194.3 2340 193.1 2370 191.2 2400 190.2L2400 220z"/></svg></div>
         <div class="home">
           <h1>PDF Vista</h1>
           <p class="sub">Edit, sign, OCR, compare and convert PDFs right on this device. Your files never leave it.</p>
@@ -118,6 +119,6 @@
 <input type="file" id="fileReport" accept="image/*" multiple hidden>
 <input type="file" id="fileScan" accept="image/*" capture="environment" hidden>
 <input type="file" id="fileScanPick" accept="image/*" hidden>
-<script type="module" src="js/app.js?v=1.8.0"></script>
+<script type="module" src="js/app.js?v=1.9.0"></script>
 </body>
 </html>

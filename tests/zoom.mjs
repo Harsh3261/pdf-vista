@@ -12,7 +12,7 @@ const results = []; const ok = (c, m) => { results.push(!!c); console.log((c ? '
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const REF = new Map(); // engine+page -> where each item's paint sat inside its box at 100%
 
-// test images made on the fly: a light grid photo and a teal signature
+// test images made on the fly: a light grid photo and a violet signature (Vista's own lines are teal since 1.9.0)
 function makeImages() {
   const dir = fs.mkdtempSync('/tmp/zoomimg-');
   execFileSync('python3', ['-c', `
@@ -21,7 +21,7 @@ im=Image.new('RGB',(1600,1200),(225,225,225)); d=ImageDraw.Draw(im)
 for x in range(100,1600,100): d.line([(x,0),(x,1200)],fill=(60,60,60),width=3)
 for y in range(100,1200,100): d.line([(0,y),(1600,y)],fill=(60,60,60),width=3)
 im.save('${dir}/grid.png')
-s=Image.new('RGBA',(300,120),(0,0,0,0)); ImageDraw.Draw(s).line([(14,90),(80,24),(150,96),(220,30),(286,80)],fill=(0,128,128,255),width=22); s.save('${dir}/sig.png')`]);
+s=Image.new('RGBA',(300,120),(0,0,0,0)); ImageDraw.Draw(s).line([(14,90),(80,24),(150,96),(220,30),(286,80)],fill=(128,0,160,255),width=22); s.save('${dir}/sig.png')`]);
   const u = (f) => 'data:image/png;base64,' + fs.readFileSync(`${dir}/${f}`).toString('base64');
   return { grid: u('grid.png'), sig: u('sig.png') };
 }
