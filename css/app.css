@@ -1,4 +1,4 @@
-@import url('fonts.css?v=1.7.6');
+@import url('fonts.css?v=1.7.7');
 :root {
   /* PDF Vista — Obsidian Carbon & Burnished Copper (Dark; every text ≥ 4.5:1) */
   --bg: #0d0d10; --panel: #141418; --raised: #1c1c22; --raised2: #25252d; --line: #282832; --line2: #393947;
@@ -749,6 +749,9 @@ body.sheet-open #scrub, body.sheet-open #scrubTip { display: none; }
 .cam-adj-dot.drag::after, .cam-adj-dot:focus-visible::after { inset: 6px; background: rgba(var(--accent-rgb), .55); }
 .cam-adjust .cam-review-acts { flex-wrap: wrap; }
 .cam-keep.off { opacity: .45; }
+.btn.off { opacity: .45; }
+.scan-ovl.bad .scan-poly { stroke: var(--danger); fill: none; }
+.hint.bad { color: var(--danger); }
 body.inl-open #banner { opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .15s, visibility 0s .15s; }
 body.inl-open .ovl .sel-box, body.inl-open .ovl .handle-dot, body.inl-open .ovl .handle { opacity: 0; pointer-events: none; }
 .isir-look { margin: 10px 0 4px; border: 1px solid var(--line2); border-radius: 12px; padding: 6px 10px; }

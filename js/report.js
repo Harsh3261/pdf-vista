@@ -1,17 +1,17 @@
 // Photo Report: its own section. Flow: title → add photo → mark it → description under it → add page → make PDF.
-import { $, el, uid, rectFromAnchor, baseName, isTouch } from './lib.js?v=1.7.6';
-import * as Live from './livescan.js?v=1.7.6';
+import { $, el, uid, rectFromAnchor, baseName, isTouch } from './lib.js?v=1.7.7';
+import * as Live from './livescan.js?v=1.7.7';
 // Camera: the live camera, with a check after each photo (Retake / Keep & take another / Done)
 const camera = () => { if (Live.liveSupported()) Live.openLive({ photo: true }); else $('#fileReport').click(); };
-import { S, emit, checkpoint, textBoxSize } from './state.js?v=1.7.6';
-import { V, viewFor, scrollToPage } from './viewer.js?v=1.7.6';
-import { reflowPage } from './objects.js?v=1.7.6';
-import { P, saveProps } from './tools.js?v=1.7.6';
-import { icon } from './icons.js?v=1.7.6';
-import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.7.6';
-import { fileToAsset, startDoc, showEmpty, setTool, updateChrome } from './app.js?v=1.7.6';
-import { openSave, commitInline, descFollow } from './panels.js?v=1.7.6';
-import * as Remote from './remote.js?v=1.7.6';
+import { S, emit, checkpoint, textBoxSize } from './state.js?v=1.7.7';
+import { V, viewFor, scrollToPage } from './viewer.js?v=1.7.7';
+import { reflowPage } from './objects.js?v=1.7.7';
+import { P, saveProps } from './tools.js?v=1.7.7';
+import { icon } from './icons.js?v=1.7.7';
+import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.7.7';
+import { fileToAsset, startDoc, showEmpty, setTool, updateChrome } from './app.js?v=1.7.7';
+import { openSave, commitInline, descFollow } from './panels.js?v=1.7.7';
+import * as Remote from './remote.js?v=1.7.7';
 
 const PAGE = [612, 792]; // Letter
 const M = 36;
@@ -53,17 +53,23 @@ function photoPage(a) {
   const desc = textObj(M, top - ih - 12, { size: 12, align: 'center', wrapW: w, keepEmpty: true, placeholder: 'Tap to write the description', description: true });
   return { key: uid('p'), src: null, idx: 0, rot: 0, crop: null, blank: { w: pw, h: ph }, report: 'photo', objs: [img, desc] };
 }
-function twoPhotoPage(a, b) {
-  const [pw, ph] = PAGE, w = pw - 2 * M, slotH = Math.round((ph - 2 * M - 36) / 2), maxImgH = slotH - 64;
-  const objs = [];
-  [a, b].filter(Boolean).forEach((as, idx) => {
+function photoSlot(as, idx) { // one half of a two-photo page: the photo and its description
+  const [pw, ph] = PAGE, w = pw - 2 * M, slotH = Math.round((ph - 2 * M - 36) / 2), maxImgH = slotH - 64, objs = [];
+  {
     const slotTop = ph - M - idx * (slotH + 18);
     const k = Math.min(w / as.w, maxImgH / as.h);
     const iw = as.w * k, ih = as.h * k, x = (pw - iw) / 2;
     objs.push({ id: uid(), type: 'image', asset: as.id, rot: 0, rect: [x, slotTop - ih, x + iw, slotTop], base: true });
     objs.push(textObj(M, slotTop - ih - 10, { size: 11, align: 'center', wrapW: w, keepEmpty: true, placeholder: `Tap to describe photo ${idx + 1}`, description: true }));
-  });
-  return { key: uid('p'), src: null, idx: 0, rot: 0, crop: null, blank: { w: pw, h: ph }, report: 'photo', objs };
+  }
+  return objs;
+}
+const twoPhotoPage = (a, b) => ({ key: uid('p'), src: null, idx: 0, rot: 0, crop: null, blank: { w: PAGE[0], h: PAGE[1] }, report: 'photo', two: true, objs: [a, b].filter(Boolean).flatMap(photoSlot) });
+// 2 photos / page, added one at a time (1.7.7): the last page's empty lower half takes the next photo
+function halfFull() {
+  const e = S.pages.at(-1); if (perPagePref !== 2 || !e?.two || e.report !== 'photo') return null;
+  const im = e.objs.filter(o => o.type === 'image' && o.base), low = PAGE[1] / 2 - 9;
+  return im.length === 1 && im[0].rect[1] >= low && !e.rot && e.objs.every(o => o.reportFooter || !o.rect || o.description || o.rect[1] >= low) ? e : null; // (nothing of theirs drawn there)
 }
 const SBS_PAGE = [792, 612]; // Landscape Letter (11 x 8.5 in) for spacious side-by-side comparisons
 const SBS_GAP = 24;
@@ -97,6 +103,21 @@ function remapMarkup(o, oldR, newR) {
   if (c.paths) c.paths = c.paths.map(p => p.map((v, i) => (i % 2 ? my(v) : mx(v))));
   if (typeof c.size === 'number') c.size = Math.max(8, +(c.size * sx).toFixed(1));
   return c;
+}
+// the photos of a two-photo page with their descriptions, top to bottom; and the page laid out again from them
+const slotsOf = (e) => { const im = e.objs.filter(o => o.type === 'image' && o.base), ds = e.objs.filter(o => o.description), up = (p, q) => q.rect[3] - p.rect[3]; im.sort(up); ds.sort(up); return im.map((o, i) => ({ asset: o.asset, text: ds[i]?.text || '', spans: ds[i]?.spans })); };
+function layTwo(e, slots) {
+  const rest = e.objs.filter(o => !(o.type === 'image' && o.base) && !o.description);
+  e.objs = [...slots.flatMap((s, i) => photoSlot(S.assets.get(s.asset), i).map(o => o.description ? { ...o, text: s.text, ...(s.spans ? { spans: s.spans } : {}) } : o)), ...rest]; emit('objs', e.key);
+}
+export function dropPhoto(key, asset) { // one of the two photos on a page → true (a page with one photo: left to the caller)
+  const e = S.pages.find(x => x.key === key); if (!e?.two) return false; const all = slotsOf(e), left = all.filter(x => x.asset !== asset); if (!left.length || left.length === all.length) return false;
+  layTwo(e, left); return true;
+}
+export function swapPhotos(a, b) { // { key, pic } each, where a page holds two → true (and the two entries say where their photo is now)
+  const ea = S.pages.find(x => x.key === a.key), eb = S.pages.find(x => x.key === b.key); if (!ea?.two || !eb?.two) return false;
+  const A = slotsOf(ea), B = ea === eb ? A : slotsOf(eb), i = A.findIndex(x => x.asset === a.pic), j = B.findIndex(x => x.asset === b.pic); if (i < 0 || j < 0) return false;
+  [A[i], B[j]] = [B[j], A[i]]; layTwo(ea, A); if (eb !== ea) layTwo(eb, B); [a.key, b.key] = [b.key, a.key]; return true;
 }
 function makePhotoPages(assets) {
   if (perPagePref !== 2) return assets.map(photoPage);
@@ -258,6 +279,11 @@ function pairExistingPage(idx, secondAsset, extraAssets = []) {
 }
 function appendPhotos(assets, asSideBySide = false) {
   checkpoint();
+  const half = asSideBySide ? null : halfFull();
+  if (half) {
+    half.objs.push(...photoSlot(assets[0], 1)); assets = assets.slice(1); emit('objs', half.key);
+    if (!assets.length) { const i = S.pages.length - 1; syncReportFooters(); S.dirty = true; updateChrome(); setTimeout(() => scrollToPage(i), 60); toast(`Photo added under the one on page ${i + 1}.`); return; }
+  }
   const at = S.pages.length;
   const added = asSideBySide ? makeSideBySidePages(assets) : makePhotoPages(assets);
   S.pages.push(...added);
