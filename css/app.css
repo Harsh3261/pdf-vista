@@ -1,4 +1,4 @@
-@import url('fonts.css?v=1.9.0');
+@import url('fonts.css?v=1.10.0');
 :root {
   /* PDF Vista — a view at dusk (1.9.0): petrol teal for the ground, burnished copper for what you act on. (Every text ≥ 4.5:1) */
   --bg: #071619; --panel: #0c2024; --raised: #132c31; --raised2: #1c3b41; --line: #1a373d; --line2: #376067;
@@ -344,6 +344,11 @@ mark { background: rgba(255, 214, 0, .35); color: inherit; border-radius: 2px; }
 .inl-ed.inl-dock { position: fixed; left: 8px; right: 8px; width: auto !important; z-index: 40; padding: 10px 12px; font-size: 17px; line-height: 1.4; white-space: pre-wrap; overflow-y: auto; border-radius: 12px; outline: 0; border: 1.5px solid var(--accent); background: #ffffff; color: #1a1a1a; color-scheme: light; box-shadow: 0 6px 24px rgba(0,0,0,.28); transform: none; text-indent: 0; text-align: left; }
 .inl-ed { position: absolute; z-index: 6; margin: 0; padding: 0; border: 0; outline: 1.5px dashed var(--accent); outline-offset: 2px; background: rgba(var(--accent-rgb), .06); resize: none; overflow: hidden; white-space: pre; transform-origin: 0 0; caret-color: var(--accent); font-synthesis: none; }
 @media (pointer: coarse) { .inl-ed { font-size: inherit; } }
+/* words in several looks: cursor and choice drawn where the letters are */
+.inl-ed.styled:not(.inl-dock) { caret-color: transparent !important; } .inl-ed.styled:not(.inl-dock)::selection { background: transparent; color: transparent; }
+.inl-own { position: absolute; z-index: 7; width: 0; height: 0; pointer-events: none; transform-origin: 0 0; } .own-sel { position: absolute; background: rgba(64, 132, 236, .38); mix-blend-mode: multiply; border-radius: 1px; }
+.own-caret { position: absolute; width: 2px; animation: own-blink 1.06s steps(1) infinite; } @keyframes own-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .own-caret { animation: none; } }
 
 /* save screen */
 .name-row { display: flex; align-items: center; gap: 6px; }
