@@ -46,6 +46,7 @@ async function run(mobile) {
   }
   ok(!stepHits.length, `${tag} no "Step x of y" label on any start screen (${tiles.length} tiles opened)${stepHits.length ? ': ' + stepHits.join(', ') : ''}`);
 
+  await p.goto(BASE); await p.waitForSelector('.tile');
   // ---------- zoom menu ----------
   await p.setInputFiles('#fileOpen', `${OUT}/plain.pdf`); await modalPick(/Open as new/);
   await p.waitForFunction(() => window.__pdfstudio.S.pages.length === 2); await p.waitForTimeout(500);
@@ -114,8 +115,9 @@ print(json.dumps({'dark': dark, 'size': [w, h]}))`]).toString());
   const bar = await p.evaluate(() => [...document.querySelectorAll('#reportbar button')].map(b => b.textContent.trim()).filter(Boolean));
   const hasBox = bar.some(t => /^Box$/.test(t));
   ok(hasBox, `${tag} Photo Report bar: ${bar.join(' · ')}`);
-  const lay = await p.evaluate(() => [...document.querySelectorAll('#reportbar button')].map(x => { const r = x.getBoundingClientRect(); return [x.textContent.trim(), Math.round(r.left), Math.round(r.right), Math.round(r.width), r.right <= innerWidth + 0.5 && r.left >= -0.5 && r.width >= 36]; }));
-  ok(lay.every(x => x[4]), `${tag} every Photo Report button fits on screen and is at least 36 px wide${lay.every(x => x[4]) ? '' : ' ' + JSON.stringify(lay)}`);
+  const lay = await p.evaluate(() => [...document.querySelectorAll('#reportbar button')].map(x => { x.scrollIntoView({ inline: 'nearest', behavior: 'instant' }); // (the phone's bar scrolls sideways)
+    const r = x.getBoundingClientRect(); return [x.textContent.trim(), Math.round(r.left), Math.round(r.right), Math.round(r.width), r.right <= innerWidth + 0.5 && r.left >= -0.5 && r.width >= 36]; }));
+  ok(lay.every(x => x[4]), `${tag} every Photo Report button can be reached and is at least 36 px wide${lay.every(x => x[4]) ? '' : ' ' + JSON.stringify(lay)}`);
   await p.evaluate(() => window.__pdfstudio.setTool('rect')); await p.waitForTimeout(200);
   midStroke = [];
   { const [a, c] = await span(1, [0.3, 0.3], [0.6, 0.55]); await drag(a, c, async () => { midStroke = await previewStroke(1); }); }
