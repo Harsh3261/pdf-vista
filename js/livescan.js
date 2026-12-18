@@ -2,16 +2,16 @@
 // video several times a second; when the page holds still it is captured on its own, straightened and cleaned, and the
 // camera waits for the next page (a page that changed, or one brought back after the view lost it). Shutter, Auto on/off
 // and Retake work by hand; the phone's own camera app and the photo library stay one tap away.
-import { $, el, svgEl, isIOS, freeCanvas } from './lib.js?v=1.7.6';
-import { S, emit } from './state.js?v=1.7.6';
-import { toast } from './ui.js?v=1.7.6';
-import { cornerEditor, quadArea, convex } from './corners.js?v=1.7.6';
-import { icon } from './icons.js?v=1.7.6';
-import { showEmpty, updateChrome } from './app.js?v=1.7.6';
-import { scrollToPage } from './viewer.js?v=1.7.6';
-import { detectQuad, refineQuad, orderQuad, outSize, warp, straighten, pushScanPage, prefs, MODES, enhance, sharpness, lightOf, lookControls, turnImage, rememberLook, loupe, OUT_SIDE, addScanned, scanKind, cleanAdj, editEdges, applyEdges, kindControls, spreadQuad, readScans, reapplyFilterToPages, SCAN_QUALITIES, scanQuality } from './scan.js?v=1.7.6';
-import * as Report from './report.js?v=1.7.6';
-import * as Ocr from './ocr.js?v=1.7.6';
+import { $, el, svgEl, isIOS, freeCanvas } from './lib.js?v=1.7.7';
+import { S, emit } from './state.js?v=1.7.7';
+import { toast } from './ui.js?v=1.7.7';
+import { cornerEditor, quadArea, convex } from './corners.js?v=1.7.7';
+import { icon } from './icons.js?v=1.7.7';
+import { showEmpty, updateChrome } from './app.js?v=1.7.7';
+import { scrollToPage } from './viewer.js?v=1.7.7';
+import { detectQuad, detectCard, MIN_CARD, refineQuad, orderQuad, outSize, warp, straighten, pushScanPage, prefs, MODES, enhance, sharpness, lightOf, lookControls, turnImage, rememberLook, loupe, OUT_SIDE, addScanned, scanKind, cleanAdj, editEdges, applyEdges, kindControls, spreadQuad, readScans, reapplyFilterToPages, SCAN_QUALITIES, scanQuality } from './scan.js?v=1.7.7';
+import * as Report from './report.js?v=1.7.7';
+import * as Ocr from './ocr.js?v=1.7.7';
 
 const DETECT = 400;     // long side (px) of the frame copy the outline is traced on
 const STILL_MS = 900;   // the page must hold still this long before an automatic capture
@@ -22,6 +22,7 @@ const SAME = 0.86;      // pages whose thumbnails correlate above this are "the 
 // read; if the problem stays while the page is held still this long, it is taken anyway, with a warning
 const SMALL_AREA = 0.18, DARK = 55, GLARE = 0.005, OVER = 0.5, BLUR = 0.32, GIVE_UP = 3;
 
+export const liveOpen = () => !!cam;
 export const liveSupported = () => !!navigator.mediaDevices?.getUserMedia && window.isSecureContext !== false;
 let cam = null;
 export function liveState() { // for the tests
@@ -137,8 +138,8 @@ export async function openLive(opts = {}) {
     stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
     stage.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); setZoom(c.zoom * Math.exp(-e.deltaY / 300)); }, { passive: false }); }
   root.querySelector('[data-act="cam-close"]').onclick = () => closeLive();
-  photosBtn.onclick = () => { closeLive(); $(photo ? '#fileReport' : '#fileScanPick').click(); };
-  nativeBtn.onclick = () => { closeLive(); $(photo ? '#fileReport' : '#fileScan').click(); };
+  photosBtn.onclick = () => { closeLive(true); $(photo ? '#fileReport' : '#fileScanPick').click(); };
+  nativeBtn.onclick = () => { closeLive(true); $(photo ? '#fileReport' : '#fileScan').click(); };
   c.onKey = (e) => {
     if (c.trayBox) { if (e.key === 'Escape') { e.preventDefault(); closeSessionTray(); } return; }
     if (c.reviewBox?.classList.contains('adjusting')) { if (e.key === 'Escape') { e.preventDefault(); c.reviewBox.querySelector('[data-act="cam-adjust-cancel"]')?.click(); } return; }
@@ -188,12 +189,12 @@ function showError(e) {
   c.errBox.replaceChildren(el('p', { text: msg }), el('p', { class: 'muted', text: 'You can still take a photo with the phone camera or pick one from Photos – the page edges are found the same way.' }),
     el('div', { class: 'cam-row' },
       el('button', { type: 'button', class: 'btn primary', 'data-act': 'cam-retry', text: 'Try again', onclick: () => startStream() }),
-      el('button', { type: 'button', class: 'btn', 'data-act': 'cam-native2', text: 'Phone camera', onclick: () => { closeLive(); $('#fileScan').click(); } }),
-      el('button', { type: 'button', class: 'btn', 'data-act': 'cam-photos2', text: 'Photos', onclick: () => { closeLive(); $('#fileScanPick').click(); } })));
+      el('button', { type: 'button', class: 'btn', 'data-act': 'cam-native2', text: 'Phone camera', onclick: () => { closeLive(true); $('#fileScan').click(); } }),
+      el('button', { type: 'button', class: 'btn', 'data-act': 'cam-photos2', text: 'Photos', onclick: () => { closeLive(true); $('#fileScanPick').click(); } })));
   c.errBox.hidden = false; c.root.dataset.mode = 'error'; // only the message and its choices: no shutter or duplicate buttons without a camera
   c.errBox.querySelector('[data-act="cam-retry"]').focus({ preventScroll: true });
 }
-export function closeLive() {
+export function closeLive(goOn) { // goOn: the next photo comes from Photos or the phone's camera – a card's front waits for its back
   const c = cam; if (!c) return;
   stopStream(); cam = null;
   if (c.pending?.url) URL.revokeObjectURL(c.pending.url); dropSrc(c.pending); c.pending = null;
@@ -201,7 +202,7 @@ export function closeLive() {
   freeCanvas(c.det); freeCanvas(c.seen); freeCanvas(c.big); freeCanvas(c.shc);
   c.root.remove();
   // an ID card's front with no back taken: added on its own, and said so (not lost)
-  if (scanKind.front && !c.photo) { const f = scanKind.front, frame = scanKind.frame; scanKind.front = scanKind.frame = null; pushScanPage(f, prefs.mode, prefs.contrast, prefs.sharpen, { scroll: false, frame }).then(() => toast('The card’s front was added as a page on its own – no back was taken.')).catch(e => toast('The card’s front could not be added: ' + (e.message || e), true)); }
+  if (scanKind.front && !c.photo && goOn !== true) { const f = scanKind.front, frame = scanKind.frame; scanKind.front = scanKind.frame = null; pushScanPage(f, prefs.mode, prefs.contrast, prefs.sharpen, { scroll: false, frame }).then(() => toast('The card’s front was added as a page on its own – no back was taken.')).catch(e => toast('The card’s front could not be added: ' + (e.message || e), true)); }
   const n = c.pages.length;
   if (n && c.photo) { toast(`${n} photo${n > 1 ? 's' : ''} added to the report.`); return; }
   if (n && !c.photo) setTimeout(() => readScans(), 900); // (the scanned pages' words read in the background, 2.45.0)
@@ -266,8 +267,8 @@ function tick() {
   c.det ??= document.createElement('canvas');
   const [img, k] = frameTo(c.det, DETECT);
   // (the faint outline of a white page on white costs more to look for: on every third frame with nothing found, then on each while it is there)
-  const look = c.faint || (c.blank = (c.blank || 0) + 1) % 3 === 0; let q = null; try { q = detectQuad(img, look); } catch { q = null; } if (q) c.blank = 0; c.faint = q ? !!q.faint : c.faint && (c.faintMiss = (c.faintMiss || 0) + 1) < 3; if (q) c.faintMiss = 0;
-  if (q) { q = orderQuad(q); if (!convex(q) || quadArea(q) < MIN_AREA * img.width * img.height) q = null; }
+  const look = c.faint || (c.blank = (c.blank || 0) + 1) % 3 === 0; let q = null; try { q = scanKind.k === 'id' ? detectCard(img, look) : detectQuad(img, look); } catch { q = null; } if (q) c.blank = 0; c.faint = q ? !!q.faint : c.faint && (c.faintMiss = (c.faintMiss || 0) + 1) < 3; if (q) c.faintMiss = 0;
+  if (q) { q = orderQuad(q); if (!convex(q) || quadArea(q) < (scanKind.k === 'id' ? MIN_CARD : MIN_AREA) * img.width * img.height) q = null; }
   if (q && scanKind.k === 'book') q = spreadQuad(img, q); // (an open book: both pages, not the one the fold's shadow edges)
   c.raw = q && q.map(([x, y]) => [x / k, y / k]);
   update(c.raw, q && img, q, performance.now());
@@ -456,7 +457,7 @@ async function keepPending(enhanced) {
   if (p.photo) {
     const n = c.pages.length + 1, file = new File([p.photo], `Photo ${n}.jpg`, { type: 'image/jpeg' });
     await Report.photosChosen([file]);
-    c.pages.push({ key: S.pages.at(-1)?.key, url: p.url });
+    { const e = S.pages.at(-1); c.pages.push({ key: e?.key, url: p.url, pic: e?.objs.filter(o => o.base && o.type === 'image').at(-1)?.asset }); } // (pic: which photo – a page can hold two)
     syncThumbBadge();
     c.hint(`Photo ${c.pages.length} added`); navigator.vibrate?.(30);
     return;
@@ -600,7 +601,7 @@ function retakeLast() {
   const shot = c.pages.at(-1).shot;
   do {
     const r = c.pages.pop(), i = S.pages.findIndex(e => e.key === r.key);
-    if (i >= 0) { S.pages.splice(i, 1); const a = S.assets.get(r.asset); if (a?.url) URL.revokeObjectURL(a.url); S.assets.delete(r.asset); }
+    if (i >= 0) { takeOut(r); const a = S.assets.get(r.asset); if (a?.url) URL.revokeObjectURL(a.url); S.assets.delete(r.asset); }
   } while (shot && c.pages.length && c.pages.at(-1).shot === shot);
   if (!S.pages.length) { showEmpty(true); S.dirty = false; } else S.dirty = true;
   emit('pages'); updateChrome();
@@ -630,7 +631,9 @@ function tapToFocus(clientX, clientY, stage) {
 
 // a page taken: its entry in the document, its picture now (after a filter, new corners…), and a small copy for the camera screen
 const entryOf = (p) => S.pages.find(e => e.key === p.key);
-const urlOf = (p) => { const bo = entryOf(p)?.objs?.find(o => o.base && o.type === 'image'); return (bo && S.assets.get(bo.asset)?.url) || S.assets.get(p.asset)?.url || p.url || ''; };
+const picOf = (e, p) => { const all = e?.objs?.filter(o => o.base && o.type === 'image') || []; return all.find(o => o.asset === p.pic) || all[0]; };
+const takeOut = (p) => { if (p.pic && Report.dropPhoto(p.key, p.pic)) return; const i = S.pages.findIndex(e => e.key === p.key); if (i >= 0) S.pages.splice(i, 1); }; // (a page with another photo on it stays)
+const urlOf = (p) => { const bo = picOf(entryOf(p), p); return (bo && S.assets.get(bo.asset)?.url) || S.assets.get(p.asset)?.url || p.url || ''; };
 async function miniOf(p) {
   const url = urlOf(p); if (p.mini && p.miniOf === url) return p.mini;
   const im = new Image(); im.src = url; await im.decode(); const k = 150 / Math.max(im.naturalWidth, im.naturalHeight), m = document.createElement('canvas'); m.width = Math.max(1, Math.round(im.naturalWidth * k)); m.height = Math.max(1, Math.round(im.naturalHeight * k));
@@ -666,7 +669,7 @@ function openView(at = 0) {
   reel.addEventListener('keydown', (e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); go(cur + (e.key === 'ArrowRight' ? 1 : -1)); } });
   const chip = (act, ic, label, fn) => el('button', { type: 'button', class: 'cam-chip big', 'data-act': act, html: icon(ic) + `<span>${label}</span>`, onclick: fn });
   const edges = async () => { const p = c.pages[cur], e = entryOf(p); if (!e) return; try { const r = await editEdges(e, c.viewBox); if (!r || !cam) return; await applyEdges(e, r); } catch (er) { toast('The corners could not be changed: ' + (er.message || er), true); return; } const k = cur; syncThumbBadge(); fill(); go(k); };
-  const del = () => { const [p] = c.pages.splice(cur, 1), i = S.pages.findIndex(e => e.key === p.key); if (i >= 0) S.pages.splice(i, 1); if (!S.pages.length) { showEmpty(true); S.dirty = false; } else S.dirty = true; emit('pages'); updateChrome(); syncThumbBadge(); if (!c.pages.length) { closeView(); c.hint('Page deleted – show the next page', 2000); return; } fill(); go(Math.min(cur, c.pages.length - 1)); };
+  const del = () => { const [p] = c.pages.splice(cur, 1); takeOut(p); if (!S.pages.length) { showEmpty(true); S.dirty = false; } else S.dirty = true; emit('pages'); updateChrome(); syncThumbBadge(); if (!c.pages.length) { closeView(); c.hint('Page deleted – show the next page', 2000); return; } fill(); go(Math.min(cur, c.pages.length - 1)); };
   const box = el('div', { class: 'cam-view', role: 'dialog', 'aria-label': 'Pages taken' }, top, reel, row,
     el('div', { class: 'cam-row cam-review-acts' }, c.photo ? null : chip('cam-view-edges', 'crop', 'Corners', edges), chip('cam-view-del', 'trash', 'Delete', del), chip('cam-view-all', 'grid', 'All', () => { closeView(); openSessionTray(); })),
     el('div', { class: 'cam-row cam-review-acts' }, el('button', { type: 'button', class: 'cam-keep', 'data-act': 'cam-view-back', html: icon('scan') + '<span>Back to camera</span>', onclick: closeView })));
@@ -715,7 +718,7 @@ function openSessionTray() {
     if (!c.pages.length) { closeSessionTray(); return; }
     c.pages.forEach((p, idx) => {
       const entry = S.pages.find(e => e.key === p.key);
-      const bo = entry?.objs?.find(o => o.base && o.type === 'image');
+      const bo = picOf(entry, p);
       const url = (bo && S.assets.get(bo.asset)?.url) || S.assets.get(p.asset)?.url || p.url || '';
       const card = el('div', { class: 'cam-tray-card', 'data-tray-idx': String(idx) },
         el('div', { class: 'cam-tray-img', onclick: () => { closeSessionTray(); openView(idx); } },
@@ -736,14 +739,13 @@ function openSessionTray() {
     const a = c.pages[idx], b = c.pages[j];
     [c.pages[idx], c.pages[j]] = [b, a];
     const ia = S.pages.findIndex(e => e.key === a.key), ib = S.pages.findIndex(e => e.key === b.key);
-    if (ia >= 0 && ib >= 0) [S.pages[ia], S.pages[ib]] = [S.pages[ib], S.pages[ia]];
+    if (a.pic && b.pic && Report.swapPhotos(a, b)) { /* two on a page: the photos change places, not the pages */ } else if (ia >= 0 && ib >= 0) [S.pages[ia], S.pages[ib]] = [S.pages[ib], S.pages[ia]];
     emit('pages'); S.dirty = true; updateChrome(); syncThumbBadge(); render();
   };
 
   const removeItem = (idx) => {
     const [r] = c.pages.splice(idx, 1);
-    const i = S.pages.findIndex(e => e.key === r.key);
-    if (i >= 0) S.pages.splice(i, 1);
+    takeOut(r);
     if (!S.pages.length) { showEmpty(true); S.dirty = false; } else S.dirty = true;
     emit('pages'); updateChrome(); syncThumbBadge(); render();
   };
