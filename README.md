@@ -5,6 +5,8 @@ A fast, privacy-first PDF suite that runs 100% locally in your browser. Files ar
 Built by Harsh Patel · Evolved from [PDF Studio](https://github.com/Harsh3261/pdf-studio).
 
 ## What's New & Improved in PDF Vista
+- **Suggested balloons (1.13.0):** Balloon → *Suggest* finds the dimensions, part names on leaders and ratings on a drawing, typed or scanned, and ticks what an inspector would balloon; each find is shown as a cut-out beside what was read. It fills in general tolerances from the title block, and takes over balloons made in another program with their numbers and places ([`js/suggest.js`](js/suggest.js), [`js/autoballoon.js`](js/autoballoon.js)).
+- **Scans in layers (1.13.0):** Compress → *Scans* keeps ink as a sharp lossless picture over small soft paper: smaller than Strong, with crisp letters ([`js/layers.js`](js/layers.js)).
 - **Petrol Teal & Burnished Copper Design System:** the app opens on a view – teal ridges at dusk with a copper sun; dark (`#071619`) and light (`#eff5f4`) themes, names set in Archivo at its widest. Every text meets 4.5:1.
 - **Native Text Selection & Copy in View Mode:** Select and copy text directly on any PDF page in View/Pan mode using native OS selection (`Ctrl+C` / `⌘C`) while keeping internal and external links single-click clickable.
 - **Cross-Document Find & Replace (`Ctrl+H` / `⌘H`):** Search across every page of a PDF, preview matching lines, untick individual matches, and replace text as real PDF text edits with full Undo support.
