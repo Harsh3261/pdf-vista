@@ -4,7 +4,7 @@
 // the picture – as scanners and OCR tools do – so the PDF can be searched, selected and copied in any app, and Search
 // and Copy text find the words here too. The pages look exactly the same.
 import { el, CANVAS_MAX, freeCanvas, isTouch, solid, easeMemory } from './lib.js?v=1.12.0';
-import { S, checkpoint, emit, pageMeta } from './state.js?v=1.12.0';
+import { S, checkpoint, emit, pageMeta, Viewport } from './state.js?v=1.12.0';
 import { openSheet, closeSheet, toast, modal } from './ui.js?v=1.12.0';
 import { icon } from './icons.js?v=1.12.0';
 import { V, scrollToPage } from './viewer.js?v=1.12.0';
@@ -272,7 +272,7 @@ const pre = await Prep.prepare(even || canvas).catch((err) => { console.warn('oc
     if (pre?.marks.length) { list = Prep.putBack(list, pre.marks); const first = new Map(); list.forEach((w, i) => { if (!first.has(w.li)) first.set(w.li, i); }); const at = list.map((w) => [first.get(w.li), w.bbox.x0, w]); at.sort((p, q) => p[0] - q[0] || (p[2].li === q[2].li && p[2].li ? p[1] - q[1] : 0)); list = at.map(x => x[2]); }
     if (pre) { pre.lab = pre.L = null; }
     // the stronger reader's lines, made one with these words: where they differ the word is marked, with the other reading beside it
-    const lines = pic ? await Reader.read(pic, later) : null; if (lines?.length) list = fuse(list, lines);
+    const lines = pic ? await Reader.read(pic, later, { upright: true }) : null; if (lines?.length) list = fuse(list, lines);
     take(list, false);
     const lp = await light; if (lp && !lines?.length) take(flat((await recog(lp, '11')).data), true);
     { const by = new Map(); for (const w of words) { if (!by.has(w.l)) by.set(w.l, []); by.get(w.l).push(w); }
@@ -314,6 +314,10 @@ export async function pageRaster(e) {
   if (rast?.key === key) return rast.p;
   if (rast) { const old = rast; rast = null; old.p.then(r => freeCanvas(r?.canvas)).catch(() => { }); }
   const p = (async () => {
+    if (!e.src) { // a photo or scan opened as a picture (1.13.0): the picture itself, with the same way back to page units
+      const q = await pageImage(e); if (!q?.canvas) throw new Error('nothing on this page to read'); const rot = ((e.rot || 0) % 360 + 360) % 360, Wp = e.blank?.w || 612, Hp = e.blank?.h || 792, k = q.canvas.width / (rot % 180 ? Hp : Wp); RASTER_DPI = k * 72;
+      return { canvas: q.canvas, vp: new Viewport({ viewBox: [0, 0, Wp, Hp], scale: k, rotation: rot }) };
+    }
     const m = await pageMeta(e), rot = ((m.rotate + (e.rot || 0)) % 360 + 360) % 360;
     const vp0 = m.page.getViewport({ scale: 1, rotation: rot }), k = Math.min(200 / 72, 3200 / Math.max(vp0.width, vp0.height), Math.sqrt(Math.min(CANVAS_MAX, 12e6) / (vp0.width * vp0.height)));
     const vp = m.page.getViewport({ scale: k, rotation: rot }), c = document.createElement('canvas'); RASTER_DPI = k * 72;
