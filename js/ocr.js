@@ -3,13 +3,13 @@
 // The words found are kept with the page (e.ocr) and written into the saved PDF as an invisible text layer exactly over
 // the picture – as scanners and OCR tools do – so the PDF can be searched, selected and copied in any app, and Search
 // and Copy text find the words here too. The pages look exactly the same.
-import { el, CANVAS_MAX, freeCanvas } from './lib.js?v=1.11.0';
-import { S, checkpoint, emit, pageMeta } from './state.js?v=1.11.0';
-import { openSheet, closeSheet, toast, modal } from './ui.js?v=1.11.0';
-import { icon } from './icons.js?v=1.11.0';
-import { V, scrollToPage } from './viewer.js?v=1.11.0';
-import * as Prep from './ocrprep.js?v=1.11.0';
-import { updateChrome } from './app.js?v=1.11.0';
+import { el, CANVAS_MAX, freeCanvas } from './lib.js?v=1.11.1';
+import { S, checkpoint, emit, pageMeta } from './state.js?v=1.11.1';
+import { openSheet, closeSheet, toast, modal } from './ui.js?v=1.11.1';
+import { icon } from './icons.js?v=1.11.1';
+import { V, scrollToPage } from './viewer.js?v=1.11.1';
+import * as Prep from './ocrprep.js?v=1.11.1';
+import { updateChrome } from './app.js?v=1.11.1';
 
 const SIMD = (() => { try { return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11])); } catch { return false; } })();
 const DPI = 300, MAX_SIDE = 3500;
@@ -17,8 +17,8 @@ let RASTER_DPI = 200; // (the page drawn for balloons: about 200 dpi)
 let wk = null, onProgress = null, letGo = false, up = false, pulse = null; // up: the engine is loaded (a slow first download is no sign of trouble); letGo: shut the engine down once the last page being read is done
 function worker() {
   const base = new URL('../vendor/tesseract/', import.meta.url).href;
-  return wk ??= import('../vendor/tesseract/tesseract.esm.min.js?v=1.11.0').then(({ default: Tesseract }) => Tesseract.createWorker('eng', 1, {
-    workerPath: new URL('../vendor/tesseract/worker.min.js?v=1.11.0', import.meta.url).href,
+  return wk ??= import('../vendor/tesseract/tesseract.esm.min.js?v=1.11.1').then(({ default: Tesseract }) => Tesseract.createWorker('eng', 1, {
+    workerPath: new URL('../vendor/tesseract/worker.min.js?v=1.11.1', import.meta.url).href,
     corePath: base + (SIMD ? 'tesseract-core-simd-lstm.wasm.js' : 'tesseract-core-lstm.wasm.js'), // SIMD: iPhone iOS 16.4+, current browsers
     langPath: base + 'lang', gzip: true, cacheMethod: 'none', workerBlobURL: false,
     logger: (m) => { pulse?.(); if (m.status === 'recognizing text') onProgress?.(m.progress); },
@@ -258,6 +258,7 @@ const pre = await Prep.prepare(even || canvas).catch((err) => { console.warn('oc
         else list.push(w);
       }
     }
+    list = Prep.points(list, pre);
     if (pre?.marks.length) { list = Prep.putBack(list, pre.marks); const first = new Map(); list.forEach((w, i) => { if (!first.has(w.li)) first.set(w.li, i); }); const at = list.map((w) => [first.get(w.li), w.bbox.x0, w]); at.sort((p, q) => p[0] - q[0] || (p[2].li === q[2].li && p[2].li ? p[1] - q[1] : 0)); list = at.map(x => x[2]); }
     if (pre) { pre.lab = pre.L = null; }
     take(list, false);
@@ -314,11 +315,18 @@ export async function pageRaster(e) {
 }
 // Ø ± ° found by their shape (ocrprep.js) put back into the engine's own lines of words
 function marksBack(data, pre) {
-  if (!pre?.marks.length) return;
+  if (!pre) return;
   const lines = []; for (const bl of data.blocks || []) for (const pa of bl.paragraphs || []) for (const li of pa.lines || []) lines.push(li);
-  const ws = Prep.putBack(lines.flatMap(li => (li.words || []).filter(w => (w.text || '').trim()).map(w => ({ text: w.text.trim(), confidence: w.confidence, bbox: w.bbox, symbols: w.symbols, li }))), pre.marks);
+  const ws = Prep.putBack(Prep.points(lines.flatMap(li => (li.words || []).filter(w => (w.text || '').trim()).map(w => ({ text: w.text.trim(), confidence: w.confidence, bbox: w.bbox, symbols: w.symbols, li }))), pre), pre.marks);
   for (const li of lines) { li.words = ws.filter(w => w.li === li).sort((a, b) => a.bbox.x0 - b.bbox.x0); if (li.words.length) li.bbox = { ...li.bbox, y0: Math.min(li.bbox.y0, ...li.words.map(w => w.bbox.y0)), y1: Math.max(li.bbox.y1, ...li.words.map(w => w.bbox.y1)) }; }
   pre.lab = pre.L = null;
+}
+// separate dimensions on one row (10.00      25.4 ±0.1, 1.11.1) were read as one line and the first number taken: the row is parted
+// at a wide gap between two numbers. A label and its value (PRESSURE:   4500 psi) stay together.
+function runs(ws) {
+  const out = [[ws[0]]], num = (a) => a.some(w => /\d/.test(w.text));
+  for (let i = 1; i < ws.length; i++) { const p = ws[i - 1].bbox, q = ws[i].bbox, h = Math.max(p.y1 - p.y0, q.y1 - q.y0); if (q.x0 - p.x1 > h * 2.2 && num(out[out.length - 1]) && num(ws.slice(i))) out.push([]); out[out.length - 1].push(ws[i]); }
+  return out;
 }
 // read the patch of a canvas around (px, py), r pixels each way, turned by `turn` degrees → lines { text, conf, d (from the middle, px) }
 export async function readPatch(canvas, px, py, r, turn, ry = r) { // (r along the reading direction, ry across it)
@@ -329,13 +337,15 @@ export async function readPatch(canvas, px, py, r, turn, ry = r) { // (r along t
   const { data } = await holding(() => ask(async () => { const w = await worker(); await dpiTo(w, RASTER_DPI); await psmTo(w, '6'); return w.recognize(png, {}, { text: true, blocks: true }); })); marksBack(data, pre);
   const out = [];
   for (const bl of data.blocks || []) for (const pa of bl.paragraphs || []) for (const li of pa.lines || []) {
-    const ws = (li.words || []).filter(w => (w.text || '').trim() && w.confidence >= 30); if (!ws.length) continue;
+    const lw = (li.words || []).filter(w => (w.text || '').trim() && w.confidence >= 30); if (!lw.length) continue;
+    for (const ws of runs(lw)) {
     // the words nearest the middle, and the run of words around them (a dimension and its tolerance)
     const mid = (w) => Math.hypot(Math.max(0, w.bbox.x0 - r, r - w.bbox.x1), (w.bbox.y0 + w.bbox.y1) / 2 - ry); // (from the balloon to the word's nearest end)
     const cut = ws[0].bbox.x0 < 6 || ws[ws.length - 1].bbox.x1 > s - 6; // (runs off the patch: part of the line is missing)
     const th = -turn * Math.PI / 180, cs = Math.cos(th), sn = Math.sin(th), back = (x, y) => [px + (x - r) * cs - (y - ry) * sn, py + (x - r) * sn + (y - ry) * cs]; // (patch → page raster)
     const bx = [ws[0].bbox.x0, Math.min(...ws.map(w => w.bbox.y0)), ws[ws.length - 1].bbox.x1, Math.max(...ws.map(w => w.bbox.y1))];
     out.push({ box: [back(bx[0], bx[1]), back(bx[2], bx[1]), back(bx[2], bx[3]), back(bx[0], bx[3])], text: fixLine(ws.map(w => fixWord(w.text.trim()))).join(' '), conf: ws.reduce((a, w) => a + w.confidence, 0) / ws.length, d: Math.min(...ws.map(mid)), h: li.bbox.y1 - li.bbox.y0, cut, cutStart: ws[0].bbox.x0 < 6 });
+    }
   }
   return out;
 }

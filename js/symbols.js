@@ -2,10 +2,10 @@
 // balloon's characteristic, a description. The drawing symbols no text font has (⌖ ⏥ ⌭ Ⓜ ↧ ⌴ ⌵ …) come from a small font
 // of their own (fonts/VistaSymbols, from Noto Sans Math / Symbols, OFL): on screen through css/fonts.css, in the saved
 // file through the save's font chain – so they look the same in both, in every font.
-import { el } from './lib.js?v=1.11.0';
-import { icon } from './icons.js?v=1.11.0';
-import { SYMBOL_CHARS } from './symchars.js?v=1.11.0';
-import { toast } from './ui.js?v=1.11.0';
+import { el } from './lib.js?v=1.11.1';
+import { icon } from './icons.js?v=1.11.1';
+import { SYMBOL_CHARS } from './symchars.js?v=1.11.1';
+import { toast } from './ui.js?v=1.11.1';
 
 export const GROUPS = [
   ['gdt', 'GD&T', [['⌖', 'Position'], ['⟂', 'Perpendicularity'], ['∥', 'Parallelism'], ['∠', 'Angularity'], ['⏥', 'Flatness'], ['⏤', 'Straightness'], ['○', 'Circularity'], ['⌭', 'Cylindricity'], ['⌓', 'Profile of a surface'], ['⌒', 'Profile of a line'], ['↗', 'Circular runout'], ['⌰', 'Total runout'], ['◎', 'Concentricity'], ['⌯', 'Symmetry'],
