@@ -6,6 +6,7 @@ Built by Harsh Patel · Evolved from [PDF Studio](https://github.com/Harsh3261/p
 
 ## What's New & Improved in PDF Vista
 - **Suggested balloons (1.13.0):** Balloon → *Suggest* finds the dimensions, part names on leaders and ratings on a drawing, typed or scanned, and ticks what an inspector would balloon; each find is shown as a cut-out beside what was read. It fills in general tolerances from the title block, and takes over balloons made in another program with their numbers and places ([`js/suggest.js`](js/suggest.js), [`js/autoballoon.js`](js/autoballoon.js)).
+- **Curled pages and tiny print:** a scan follows the paper's own bent edges and lays the page flat; very small print is searched for larger, and text in columns is read one column after the other.
 - **PDF → Word (1.14.0):** columns become Word's own columns, what repeats at the head and foot of the pages its header and footer with counting page numbers, shaded tables stay tables.
 - **Long files (1.14.0):** the page in view is drawn first, a fling draws only where it stops, and saving a 200-page scan takes a second or two instead of a minute.
 - **Scans in layers (1.13.0):** Compress → *Scans* keeps ink as a sharp lossless picture over small soft paper: smaller than Strong, with crisp letters ([`js/layers.js`](js/layers.js)).
