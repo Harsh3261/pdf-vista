@@ -2,13 +2,13 @@
 // whole drawing (deleting one renumbers the rest); each balloon has a spec – typed once: characteristic, nominal and
 // ± tolerance (or min / max), basic / reference, or a pass / fail check – and up to 5 measured values that are judged
 // against it as they are typed. Export = the ballooned drawing pages followed by ISIR table pages, one PDF.
-import { el, $, PL, fontkit, baseName, svgEl } from './lib.js?v=1.10.0';
-import { S, checkpoint, emit, onChange, balloonLook, setBalloonLook, balloonSizeOf, resizeBalloon, resizeAllBalloons, bLabel, textLines, ocrLines } from './state.js?v=1.10.0';
-import { redrawAll, V } from './viewer.js?v=1.10.0';
-import { select } from './tools.js?v=1.10.0';
-import { openSheet, closeSheet, toast, deliverFile, swatches } from './ui.js?v=1.10.0';
-import { icon } from './icons.js?v=1.10.0';
-import * as Symbols from './symbols.js?v=1.10.0';
+import { el, $, PL, fontkit, baseName, svgEl } from './lib.js?v=1.10.1';
+import { S, checkpoint, emit, onChange, balloonLook, setBalloonLook, balloonSizeOf, resizeBalloon, resizeAllBalloons, bLabel, textLines, ocrLines } from './state.js?v=1.10.1';
+import { redrawAll, V } from './viewer.js?v=1.10.1';
+import { select } from './tools.js?v=1.10.1';
+import { openSheet, closeSheet, toast, deliverFile, swatches } from './ui.js?v=1.10.1';
+import { icon } from './icons.js?v=1.10.1';
+import * as Symbols from './symbols.js?v=1.10.1';
 
 export const SAMPLES = 5;
 const order = (a, b) => (a.free && !/^\d/.test(a.label) ? 1 : 0) - (b.free && !/^\d/.test(b.label) ? 1 : 0) || a.n - b.n || (a.free ? 1 : 0) - (b.free ? 1 : 0) || String(a.sub || a.label || '').localeCompare(String(b.sub || b.label || ''), undefined, { numeric: true });
@@ -127,7 +127,7 @@ export function parseDim(raw) {
 // A scanned drawing has no text to read: the patch around the balloon is read on this device (OCR), upright and turned a
 // quarter either way; the line nearest the balloon with a dimension in it wins. → { text, spec, scan: true } | null
 async function scanDimension(entry, cx, cy) {
-  const Ocr = await import('./ocr.js?v=1.10.0');
+  const Ocr = await import('./ocr.js?v=1.10.1');
   const R = await Ocr.pageRaster(entry); const [px, py] = R.vp.convertToViewportPoint(cx, cy);
   let best = null;
   let cutNow = false, boxNow = null; const consider = (score, text, spec) => { if (!best || score > best.score) best = { score, text, spec, cut: cutNow, box: boxNow }; };
@@ -295,7 +295,7 @@ export function pickText(o) {
   closeSheet(true);
   const sc = V.scroller, cover = el('div', { class: 'pick-cover', role: 'application', 'aria-label': 'Drag a box around the text to read' });
   const band = el('div', { class: 'pick-band' }); cover.append(band); document.body.append(cover);
-  toast('Drag a box around the dimension or note – exactly that is read. (Tap Escape or the box’s outside to cancel.)');
+  toast('Tap the dimension, or drag a box around it – exactly that is read. (Escape, or a tap off the page, cancels.)');
   let a = null;
   const viewAt = (x, y) => [...V.views.values()].find(v => { const r = v.el.getBoundingClientRect(); return v.entry === e && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
   const end = (reopen = true) => { cover.remove(); document.removeEventListener('keydown', key, true); if (reopen) openBalloon(o); };
@@ -307,17 +307,24 @@ export function pickText(o) {
   cover.addEventListener('pointerup', async (ev) => {
     if (!a) return; const b0 = a; a = null;
     const pv = viewAt(b0[0], b0[1]); let ey = ev.clientY, sy = b0[1]; if (Math.abs(ev.clientX - b0[0]) >= 20 && Math.abs(ey - sy) < 6) { const m = (ey + sy) / 2; sy = m - 10; ey = m + 10; } // (a flat drag along a line: a line's height around it, 2.43.2)
-    if (!pv || Math.abs(ev.clientX - b0[0]) < 6 || Math.abs(ey - sy) < 6) { toast('Drag a box around the text (a tap alone does not choose any).'); band.style.display = 'none'; return; }
-    const r = pv.el.getBoundingClientRect();
+    if (!pv) return; const r = pv.el.getBoundingClientRect(), tap = Math.abs(ev.clientX - b0[0]) < 6 || Math.abs(ey - sy) < 6;
+    if (tap) { // a tap on the text itself (1.10.1): that line is read; beside any: the dimension nearest to it
+      const [x, y] = pv.vp.convertToPdfPoint(b0[0] - r.left, b0[1] - r.top); band.style.display = 'none'; let d = null; cover.classList.add('busy'); toast('Reading the text there…');
+      try { const L = e.src && (await textLines(e)).find(l => l.rect && x > l.rect[0] - 3 && x < l.rect[2] + 3 && y > l.rect[1] - 3 && y < l.rect[3] + 3); d = L ? await readBox(e, L.rect.slice()) : null; if (!d?.spec) d = await readDimension(e, x, y); } catch { }
+      cover.classList.remove('busy'); if (!cover.isConnected) return; if (!d?.spec) { toast('No dimension there – tap right on its text, or drag a box around it.', true); return; } end(false); use(d); return;
+    }
     const p1 = pv.vp.convertToPdfPoint(b0[0] - r.left, sy - r.top), p2 = pv.vp.convertToPdfPoint(ev.clientX - r.left, ey - r.top);
     const box = [Math.min(p1[0], p2[0]), Math.min(p1[1], p2[1]), Math.max(p1[0], p2[0]), Math.max(p1[1], p2[1])];
     cover.classList.add('busy'); toast('Reading the box…');
     let d = null; try { d = await readBox(e, box); } catch { }
     end(false);
-    if (d?.spec) { checkpoint(); const { general, fit, ...sp } = d.spec; if (!sp.unit) delete sp.unit; Object.assign(o.spec, sp); o.fromDrawing = d.text; o.fromScan = !!d.scan; if (d.box) o.readAt = d.box.map(v => +v.toFixed(1)); else delete o.readAt; o.generalTol = !!general; o.fitNote = fit || ''; S.dirty = true; emit('objs', e.key); toast(`Read: “${d.text}”. Check it.`); }
-    else toast(d?.text ? `Read “${d.text}” – no dimension in it; type the spec.` : 'Nothing could be read in that box – try a slightly bigger box, or type the spec.', true);
-    openBalloon(o);
+    if (d?.spec) use(d);
+    else { toast(d?.text ? `Read “${d.text}” – no dimension in it; type the spec.` : 'Nothing could be read in that box – try a slightly bigger box, or type the spec.', true); openBalloon(o); }
   });
+  function use(d) {
+    { checkpoint(); const { general, fit, ...sp } = d.spec; if (!sp.unit) delete sp.unit; Object.assign(o.spec, sp); o.fromDrawing = d.text; o.fromScan = !!d.scan; if (d.box) o.readAt = d.box.map(v => +v.toFixed(1)); else delete o.readAt; o.generalTol = !!general; o.fitNote = fit || ''; S.dirty = true; emit('objs', e.key); toast(`Read: “${d.text}”. Check it.`); }
+    openBalloon(o);
+  }
 }
 // the text inside a box of the page → { text, spec, scan } (spec: a dimension, else a label as a pass / fail check)
 export async function readBox(entry, box) {
@@ -340,7 +347,7 @@ export async function readBox(entry, box) {
   const own = lines.filter(L => { const r = L.rect || [L.x, L.y, L.x + L.w, L.y + L.size]; return inside((r[0] + r[2]) / 2, (r[1] + r[3]) / 2); });
   if (own.length) return toSpec(own.sort((p, q) => q.y - p.y || p.x - q.x).map(L => L.str.trim()).join(' '), false);
   if (!entry.src) return null;
-  const Ocr = await import('./ocr.js?v=1.10.0');
+  const Ocr = await import('./ocr.js?v=1.10.1');
   const R = await Ocr.pageRaster(entry);
   const q1 = R.vp.convertToViewportPoint(box[0], box[1]), q2 = R.vp.convertToViewportPoint(box[2], box[3]);
   const x0 = Math.min(q1[0], q2[0]), y0 = Math.min(q1[1], q2[1]), x1 = Math.max(q1[0], q2[0]), y1 = Math.max(q1[1], q2[1]);
@@ -578,9 +585,9 @@ function isirRows(XL) {
 async function exportIsirXlsx() {
   if (!balloons().length) { toast('Place at least one balloon first.', true); return; }
   try {
-    const { makeXlsx } = await import('./xlsx.js?v=1.10.0');
-    const XL = await import('./xlsx.js?v=1.10.0'), sh = isirRows(XL), blob = makeXlsx([{ name: 'ISIR', ...sh, landscape: true }]);
-    (await import('./panels.js?v=1.10.0')).offerFile(new Uint8Array(await blob.arrayBuffer()), `${baseName(S.fileName || 'drawing')} - ISIR.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '', 'Save the ISIR workbook');
+    const { makeXlsx } = await import('./xlsx.js?v=1.10.1');
+    const XL = await import('./xlsx.js?v=1.10.1'), sh = isirRows(XL), blob = makeXlsx([{ name: 'ISIR', ...sh, landscape: true }]);
+    (await import('./panels.js?v=1.10.1')).offerFile(new Uint8Array(await blob.arrayBuffer()), `${baseName(S.fileName || 'drawing')} - ISIR.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '', 'Save the ISIR workbook');
   } catch (e) { console.error(e); toast('The Excel file could not be made: ' + (e.message || e), true); }
 }
 function pickImport(build) {
@@ -594,7 +601,7 @@ const VALUE_HEAD = /(actual|meas|value|reading|result|sample|part|piece|^s\d+$|^
 export async function importActuals(file, build) {
   let rows;
   try {
-    const X = await import('./xlsx.js?v=1.10.0');
+    const X = await import('./xlsx.js?v=1.10.1');
     rows = /\.xlsx$/i.test(file.name) ? await X.readXlsx(new Uint8Array(await file.arrayBuffer())) : X.readCsv(await file.text(), { raw: true }); // values as written (25.00 stays 25.00)
   } catch (e) { toast(`“${file.name}” could not be read: ${e.message || e}`, true); return null; }
   rows = rows.filter(r => r && r.some(v => v !== '' && v != null));
@@ -634,6 +641,6 @@ async function exportIsir(build) {
   const r = await build({ skipRedactConfirm: false, compress: null }); if (!r) return;
   try {
     const bytes = await tableBytes(r.bytes);
-    (await import('./panels.js?v=1.10.0')).offerFile(bytes, `${baseName(S.fileName || 'drawing')} - ISIR.pdf`, 'application/pdf', '', 'Save the ISIR report');
+    (await import('./panels.js?v=1.10.1')).offerFile(bytes, `${baseName(S.fileName || 'drawing')} - ISIR.pdf`, 'application/pdf', '', 'Save the ISIR report');
   } catch (e) { toast('The ISIR PDF could not be made: ' + (e.message || e), true); }
 }
