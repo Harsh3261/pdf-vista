@@ -4,7 +4,7 @@
 //
 // What gets a balloon is what inspectors balloon: dimensions, threads and ports, part names and shop notes on leader lines, and a ratings list. Reference
 // dimensions ( ), numbered notes and lone whole numbers are found too but left unticked; title block, change log, signatures and tables are left out.
-import { parseDim, textSpec } from './isir.js?v=1.13.0';
+import { parseDim, textSpec } from './isir.js?v=1.14.0';
 
 const med = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] || 0; };
 // a line as it was read → tidied: the leader line taken for a dash, Ø in its many misreadings, the brackets of a reference dimension
@@ -89,7 +89,7 @@ export function pick(lines, look = null) {
   { const rows = []; for (const l of L.filter(l => l.a === main && l.t.length < 20).sort((p, q) => rel(L[0], p)[1] - rel(L[0], q)[1])) { const r = rows.find(r => Math.abs(rel(r[0], l)[1]) < r[0].h * 0.45 && r.some(m => Math.abs(rel(m, l)[0]) < (m.w + l.w) / 2 + H * 9)); r ? r.push(l) : rows.push([l]); }
     const full = rows.filter(r => r.length >= 3), under = (p, q) => { const v = rel(p[0], q[0])[1]; return v > 0 && v < H * 3 && q.filter(c => p.some(d => Math.abs(rel(d, c)[0]) < H * 1.3)).length >= 3; };
     for (const r of full) { const g = [r]; for (;;) { const n = full.find(q => under(g[g.length - 1], q)); if (!n) break; g.push(n); } if (g.length >= 3) { let b = g.flat().map(l => l.box).reduce(join); const t = L.filter(l => l.a === main && !g.flat().includes(l) && hit(wide(b, H * 1.2), l.box) && inBox(l, wide(b, H * 1.6))); for (const x of t) b = join(b, x.box); zones.push(wide(b, H * 0.4)); } } }
-  const used = new Set(L.filter(l => zones.some(z => inBox(l, z)) || seeds.includes(l) || VIEW.test(l.t) || /[A-Z]:\\|\\\w+\\/i.test(l.t) || /^\W*$/.test(l.t)).map(l => l.i));
+  const used = new Set(L.filter(l => zones.some(z => inBox(l, z)) || seeds.includes(l) || VIEW.test(l.t) || /\b(DWG|DRAWING)\b/.test(l.t) && !/\b(SEE|PER|AS|TO|IN|ON|FROM)\b/.test(l.t) || /[A-Z]:\\|\\\w+\\/i.test(l.t) || /^\W*$/.test(l.t)).map(l => l.i));
   const free = (l) => !used.has(l.i), next = (l, d, side) => L.filter(m => m !== l && free(m) && m.a === l.a && Math.abs(m.h - l.h) < l.h * 0.45).map(m => [m, rel(l, m)]).filter(([m, [u, v]]) => v * side > l.h * 0.55 && v * side < l.h * d && Math.abs(u) < (l.w + m.w) / 2).sort((p, q) => Math.abs(p[1][1]) - Math.abs(q[1][1]))[0]?.[0];
   const out = [], add = (ls, o) => { for (const l of ls) used.add(l.i); out.push({ ...o, box: ls.map(l => l.box).reduce(join), a: ls[0].a, h: med(ls.map(l => l.h)), p: Math.min(...ls.map(l => l.p)), other: ls.find(l => l.other)?.other, n: ls.length, cx: ls[0].cx, cy: ls[0].cy }); };
   // --- a ratings list: label, colon, value (or its neighbours in the same column)
