@@ -1,7 +1,7 @@
 name: e2e
 on:
   push:
-    branches: [main]
+    branches: [safari-check]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -30,6 +30,10 @@ jobs:
   # the checks that only Safari's engine has failed: a scan tapped the moment it opens, careful reading without a connection
   safari:
     runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [1, 2, 3, 4, 5, 6]
     timeout-minutes: 25
     defaults:
       run:
