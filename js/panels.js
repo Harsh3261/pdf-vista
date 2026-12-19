@@ -1875,6 +1875,7 @@ async function build(opts) {
   }
   stoppable('Building PDF…');
   try {
+    if (matching.size) await looksMatched();
     const r = await buildPdf({ ...opts, progress: (m) => busy(m) });
     return r;
   } catch (e) {
