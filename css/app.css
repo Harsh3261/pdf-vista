@@ -1064,3 +1064,18 @@ label.chk { text-transform: none; letter-spacing: normal; color: var(--text); fo
 .doubt-line .field { flex: 1 1 0; min-width: 0; font-size: 17px; }
 .doubt-line .btn { flex: 0 1 auto; min-width: 44px; min-height: 44px; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doubt-line .btn.primary { flex: none; }
+/* Suggested balloons (1.13.0) */
+.sug-page { justify-content: center; gap: 14px; margin-bottom: 6px; }
+.sug-kinds { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.sug-kinds .tg { padding: 0 12px; min-height: 40px; }
+.sug-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.sug-row { display: grid; grid-template-columns: 24px 30px minmax(0, 1fr); gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line2); border-radius: 10px; background: var(--bg); cursor: pointer; }
+.sug-row input { width: 20px; height: 20px; margin: 0; }
+.sug-row.off .sug-what { opacity: .55; } .sug-row.off .isir-n { background: var(--line2); color: var(--muted); }
+.sug-row.check { border-color: var(--accent); }
+.sug-what { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; } .sug-what b { font-size: 14.5px; font-weight: 600; } .sug-what small { color: var(--muted); font-size: 12.5px; }
+.sug-cut { display: block; max-width: 100%; height: auto; border-radius: 4px; background: #fff; align-self: flex-start; }
+.sug-tol { margin: 4px 0 10px; } .sug-tol summary { cursor: pointer; padding: 8px 0; font-weight: 600; }
+.sug-acts { position: sticky; bottom: 0; background: var(--panel); padding-top: 8px; }
+.sug-page span { white-space: nowrap; }
+.sug-take { border: 1px solid var(--accent); border-radius: 10px; padding: 10px 12px; margin: 4px 0 12px; } .sug-take p { margin: 0 0 8px; }

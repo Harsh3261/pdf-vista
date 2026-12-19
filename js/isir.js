@@ -146,7 +146,7 @@ async function scanDimension(entry, cx, cy) {
       if (!t) continue;
       cutNow = !!L.cut; boxNow = L.box || null;
       const near = ox ? 12 : L.d / r * 70;
-      // read badly (stray letters, letters and digits run together) or cut at the patch's edge (its start missing: 61.499 read as 99)
+      // read badly (stray letters, letters and digits run together) or cut at the patch's edge (its start missing: 42.150 read as 50)
       const junk = t.split(' ').filter(w => /^[a-z]{1,2}$/.test(w) || /^(?=.*\d)(?=.*[a-z])[0-9a-z]{2,3}$/.test(w)).length * 15 + (L.cutStart ? 30 : L.cut ? (/\d\s*[A-Za-z]{0,2}$/.test(L.text.trim()) ? 22 : 8) : 0); // (its end cut just after a number: the unit may be cut off – read wider)
       if (/\d/.test(t)) {
         // the dimension: the line as read, else without its second unit in brackets ([1070.61 MIN]), else the number part
@@ -194,7 +194,7 @@ export function psiFix(t) {
 }
 export async function readDimension(entry, cx, cy) {
   const lines = entry.src ? await textLines(entry) : (entry.ocr?.words?.length ? ocrLines(entry) : []);
-  if (!lines.length) return entry.src ? scanDimension(entry, cx, cy).catch(() => null) : null;
+  if (!lines.length) return scanDimension(entry, cx, cy).catch(() => null);
   // words with their boxes, in their own line's direction (dimensions are often written turned 90°)
   const words = [];
   for (const L of lines) {
@@ -327,29 +327,34 @@ export function pickText(o) {
     openBalloon(o);
   }
 }
+// a line of text → { text, spec } (a dimension, words with a value, a part number, a name)
+export function textSpec(t) {
+  t = t.replace(/[|_—–]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b(\d{1,3})((?:,\d{3})+)(?=\s*(?:psi|[lI]bf|lb|kN|N\b|in²|in2|ft|\[|$)|,\d)/gi, (m, a, b) => a + b.replace(/,/g, ''));
+  const plain = psiFix(t.replace(/\s*\[[^\]]*\]?/g, '').replace(/\b(inches|inch)\b\.?/gi, 'in').trim());
+  // a part, drawing or order number: a marking, checked pass / fail (2.43.2)
+  if (/\b[A-Za-z]{2,}[-_/]\d|\b(part|dwg|drawing|order)\s*(no\.?|number|#)|\bP\/N\b/i.test(plain) && !/[±Ø⌀]|\d\.\d/.test(plain.replace(/\b[A-Za-z]{2,}[-_/][\d.-]+/g, ''))) return { text: t, spec: { desc: plain, kind: 'attr' } };
+  let spec = parseDim(t) || parseDim(plain);
+  if (!spec) { const lab = /^([A-Za-z][A-Za-z .\/-]{3,}):\s*(.+)$/.exec(plain); if (lab) { spec = parseDim(lab[2]); if (spec) spec.desc = plain; } }
+  // words before it (Bore diameter 4.500 in, Surface finish Ra 1.6, a cut word – sh Ra 1.6): read from the dimension on;
+  // the words name it (2.43.2: before, "no dimension in it")
+  if (!spec) { const k = plain.search(/\b(?:Ra|Rz)\s*\d|\b(?:MIN|MAX)\.?\s*\d|[Ø⌀]\s*\d|(?:^|\s)[-+]?\.?\d/); if (k > 0) { const rest = plain.slice(k).trim(), um = /\s*\b(in|mm)\.?$/.exec(rest); spec = parseDim(rest) || (um && parseDim(rest.slice(0, um.index))); if (spec && um && !spec.unit) spec.unit = um[1]; if (spec) spec.desc = /^[a-z]{1,3}\s/.test(plain) ? plain.replace(/^\S+\s+/, '') : plain; } }
+  if (spec && !spec.unit && spec.kind !== 'attr') { const v = String(spec.nom ?? spec.max ?? spec.min ?? ''); const u = new RegExp(v.replace('.', '\\.') + '\\s*(psi|[lI]bf|kN|MPa|bar|N·?m|Nm|in²|in2|°F|°C|mm|in)\\b', 'i').exec(plain); if (u) spec.unit = u[1].replace(/^Ibf$/i, 'lbf').replace('in2', 'in²'); }
+  // a rating in another unit (CONTACT AREA: 4.18 in^2, LOAD: 9850 lbf) and a range of temperature (-30/+212 °F)
+  if (!spec) { let m; const nc = plain.replace(/(\d),(?=\d{3}\b)/g, '$1');
+    if ((m = /:\s*([-+]?\d*\.?\d+)\s*(in\^?2|in²|mm\^?2|mm²|cm²|lbf|lbs?|kN|N|gpm|GPM|l\/min|in\^?3|in³)(?![A-Za-z])/.exec(nc))) spec = { desc: nc, kind: 'tol', nom: m[1].replace('+', ''), plus: '', minus: '', unit: m[2].replace(/\^?2$/, '²').replace(/\^?3$/, '³') };
+    else if ((m = /(-\d+)\s*(?:\/|to|TO|\.\.+)\s*\+?(\d+)\s*(?:°\s*([FC])|([FC])\s*°)/.exec(nc))) spec = { desc: nc, kind: 'minmax', min: m[1], max: m[2], unit: '°' + (m[3] || m[4]) }; }
+  if (!spec && /[A-Za-z]{3}/.test(plain) && !/\d/.test(plain)) spec = { desc: plain, kind: 'attr' };
+  return { text: t, spec };
+}
 // the text inside a box of the page → { text, spec, scan } (spec: a dimension, else a label as a pass / fail check)
 export async function readBox(entry, box) {
   const inside = (x, y) => x >= box[0] - 1 && x <= box[2] + 1 && y >= box[1] - 1 && y <= box[3] + 1;
   const lines = entry.src ? await textLines(entry) : (entry.ocr?.words?.length ? ocrLines(entry) : []);
-  const toSpec = (t, scan) => {
-    t = t.replace(/[|_—–]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b(\d{1,3})((?:,\d{3})+)(?=\s*(?:psi|[lI]bf|lb|kN|N\b|in²|in2|ft|\[|$)|,\d)/gi, (m, a, b) => a + b.replace(/,/g, ''));
-    const plain = psiFix(t.replace(/\s*\[[^\]]*\]?/g, '').replace(/\b(inches|inch)\b\.?/gi, 'in').trim());
-    // a part, drawing or order number: a marking, checked pass / fail (2.43.2)
-    if (/\b[A-Za-z]{2,}[-_/]\d|\b(part|dwg|drawing|order)\s*(no\.?|number|#)|\bP\/N\b/i.test(plain) && !/[±Ø⌀]|\d\.\d/.test(plain.replace(/\b[A-Za-z]{2,}[-_/][\d.-]+/g, ''))) return { text: t, spec: { desc: plain, kind: 'attr' }, scan, box: box.slice() };
-    let spec = parseDim(t) || parseDim(plain);
-    if (!spec) { const lab = /^([A-Za-z][A-Za-z .\/-]{3,}):\s*(.+)$/.exec(plain); if (lab) { spec = parseDim(lab[2]); if (spec) spec.desc = plain; } }
-    // words before it (Bore diameter 4.500 in, Surface finish Ra 1.6, a cut word – sh Ra 1.6): read from the dimension on;
-    // the words name it (2.43.2: before, "no dimension in it")
-    if (!spec) { const k = plain.search(/\b(?:Ra|Rz)\s*\d|\b(?:MIN|MAX)\.?\s*\d|[Ø⌀]\s*\d|(?:^|\s)[-+]?\.?\d/); if (k > 0) { const rest = plain.slice(k).trim(), um = /\s*\b(in|mm)\.?$/.exec(rest); spec = parseDim(rest) || (um && parseDim(rest.slice(0, um.index))); if (spec && um && !spec.unit) spec.unit = um[1]; if (spec) spec.desc = /^[a-z]{1,3}\s/.test(plain) ? plain.replace(/^\S+\s+/, '') : plain; } }
-    if (spec && !spec.unit && spec.kind !== 'attr') { const v = String(spec.nom ?? spec.max ?? spec.min ?? ''); const u = new RegExp(v.replace('.', '\\.') + '\\s*(psi|[lI]bf|kN|MPa|bar|N·?m|Nm|in²|in2|°F|°C|mm|in)\\b', 'i').exec(plain); if (u) spec.unit = u[1].replace(/^Ibf$/i, 'lbf').replace('in2', 'in²'); }
-    if (!spec && /[A-Za-z]{3}/.test(plain) && !/\d/.test(plain)) spec = { desc: plain, kind: 'attr' };
-    return { text: t, spec, scan, box: box.slice() };
-  };
+  const toSpec = (t, scan) => ({ ...textSpec(t), scan, box: box.slice() });
   const own = lines.filter(L => { const r = L.rect || [L.x, L.y, L.x + L.w, L.y + L.size]; return inside((r[0] + r[2]) / 2, (r[1] + r[3]) / 2); });
   if (own.length) return toSpec(own.sort((p, q) => q.y - p.y || p.x - q.x).map(L => L.str.trim()).join(' '), false);
-  if (!entry.src) return null;
   const Ocr = await import('./ocr.js?v=1.12.0');
-  const R = await Ocr.pageRaster(entry);
+  const R = await Ocr.pageRaster(entry).catch(() => null); if (!R) return null;
   const q1 = R.vp.convertToViewportPoint(box[0], box[1]), q2 = R.vp.convertToViewportPoint(box[2], box[3]);
   const x0 = Math.min(q1[0], q2[0]), y0 = Math.min(q1[1], q2[1]), x1 = Math.max(q1[0], q2[0]), y1 = Math.max(q1[1], q2[1]);
   let best = null;
@@ -490,7 +495,7 @@ export function openIsir(build) {
       const i = el('input', { class: 'field', value: H[k] || '', 'aria-label': l, 'data-isir-h': k, autocomplete: 'off' }); i.addEventListener('input', () => { H[k] = i.value; S.dirty = true; }); return el('label', { class: 'pm-f' }, el('span', { text: l }), i);
     }));
     const list = el('div', { class: 'isir-list' });
-    if (!all.length) list.append(el('p', { class: 'hint', text: 'No balloons yet. Choose Balloon, then tap each dimension on the drawing.' }));
+    if (!all.length) list.append(el('p', { class: 'hint', text: 'No balloons yet. Choose Balloon, then tap each dimension on the drawing – or let the app suggest them.' }));
     for (const { o, pi } of all) {
       const r = result(o);
       list.append(el('button', { type: 'button', class: 'isir-row ' + r, 'data-balloon': bLabel(o), onclick: () => openBalloon(o) },
@@ -508,7 +513,7 @@ export function openIsir(build) {
     });
     allSzIn.addEventListener('change', () => { szSnapped = false; });
     const allSzRow = el('div', { class: 'isir-lrow', style: 'margin:8px 0 4px' }, el('span', { text: 'Balloon size (all)' }), allSzIn, allSzOut);
-    b.append(el('div', { class: 'isir-sum', 'data-isir': 'summary', text: `${all.length} balloon${all.length === 1 ? '' : 's'} · ${counts.pass} pass · ${counts.fail} fail · ${counts.open} not measured${counts.ref ? ` · ${counts.ref} reference` : ''}` }),
+    b.append(el('button', { type: 'button', class: 'btn', 'data-act': 'isir-suggest', html: icon('search') + '<span>Suggest balloons for this page</span>', onclick: () => import('./autoballoon.js?v=1.12.0').then(m => m.openSuggest()) }), el('div', { class: 'isir-sum', 'data-isir': 'summary', text: `${all.length} balloon${all.length === 1 ? '' : 's'} · ${counts.pass} pass · ${counts.fail} fail · ${counts.open} not measured${counts.ref ? ` · ${counts.ref} reference` : ''}` }),
       allSzRow, list, el('div', { class: 'lbl', text: 'Report header' }), head,
       el('div', { class: 'save-actions pm-acts' },
         el('button', { type: 'button', class: 'btn primary big', 'data-act': 'isir-export', html: icon('save') + '<span>Export ISIR PDF</span>', onclick: () => exportIsir(build) }),
