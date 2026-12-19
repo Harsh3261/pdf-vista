@@ -1,12 +1,12 @@
 // Pointer interaction for every tool: create, select, move, resize.
-import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.14.1';
-import { S, unlessClosed, checkpoint, emit, textLines, charOffsets, lineSpans, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.14.1';
+import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.14.2';
+import { S, unlessClosed, checkpoint, emit, textLines, charOffsets, lineSpans, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.14.2';
 const RC = () => P.report?.color || '#ffd400';
 const inkOn = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.55 ? '#111111' : '#ffffff'; };
-import { V, viewFor, redraw } from './viewer.js?v=1.14.1';
-import { objBBox, translateObj, resizeObj, fitText, stampTextWidth, RESIZABLE } from './objects.js?v=1.14.1';
-import * as SH from './shapes.js?v=1.14.1';
-import * as Measure from './measure.js?v=1.14.1';
+import { V, viewFor, redraw } from './viewer.js?v=1.14.2';
+import { objBBox, translateObj, resizeObj, fitText, stampTextWidth, RESIZABLE } from './objects.js?v=1.14.2';
+import * as SH from './shapes.js?v=1.14.2';
+import * as Measure from './measure.js?v=1.14.2';
 
 export const DEFAULTS = {
   highlight: { color: '#ffd84d', opacity: 0.45 }, underline: { color: '#1f6bff', opacity: 1 }, strike: { color: '#e5383b', opacity: 1 },
@@ -191,13 +191,14 @@ function onDown(e, pv) {
         return;
       }
       const inGroup = V.selPage === pv.key && V.selIds?.size > 1 && V.selIds.has(id);
-      const was = !inGroup && V.selected === id && V.selPage === pv.key;
+      const typing = V.textEditMode && S.editingId, was = !inGroup && V.selected === id && V.selPage === pv.key;
       if (!inGroup) select(pv.key, id);
       const o = findObj(pv.key, id);
       // A press on an item always starts a MOVE; only a tap that does not move opens the editor (decided on release).
       const edit = inGroup ? null
         : (o.type === 'text' && o.placeholder && !o.text) ? 'text'
-          : (was && (o.type === 'text' || o.type === 'textedit')) ? 'text' // click/tap an already-selected text = edit it (dblclick can't be relied on: the redraw replaces the clicked node)
+          : ((was || typing && typing !== id) && (o.type === 'text' || o.type === 'textedit')) ? 'text' // (1.14.2: or from one text being typed straight to the next)
+            // click/tap an already-selected text = edit it (dblclick can't be relied on: the redraw replaces the clicked node)
             : (was && o.type === 'note') ? 'note'
               : o.balloon ? 'balloon'
                 : o.type === 'link' ? 'link' : null; // single-click on a link follows it; drag moves it, dblclick edits it
@@ -522,7 +523,7 @@ async function sigFieldAt(pv, x, y) {
   const inside = (r) => x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3];
   const f = pv.entry.objs.find(o => o.type === 'field' && o.sub === 'sig' && inside(o.rect));
   if (f) return f.rect;
-  const { pageAnnots } = await import('./state.js?v=1.14.1');
+  const { pageAnnots } = await import('./state.js?v=1.14.2');
   const a = (await pageAnnots(pv.entry)).find(a => a.fieldType === 'Sig' && inside(a.rect));
   return a ? a.rect : null;
 }
