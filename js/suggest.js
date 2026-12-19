@@ -4,7 +4,7 @@
 //
 // What gets a balloon is what inspectors balloon: dimensions, threads and ports, part names and shop notes on leader lines, and a ratings list. Reference
 // dimensions ( ), numbered notes and lone whole numbers are found too but left unticked; title block, change log, signatures and tables are left out.
-import { parseDim, textSpec } from './isir.js?v=1.12.0';
+import { parseDim, textSpec } from './isir.js?v=1.13.0';
 
 const med = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1] || 0; };
 // a line as it was read → tidied: the leader line taken for a dash, Ø in its many misreadings, the brackets of a reference dimension
