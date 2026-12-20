@@ -1,7 +1,7 @@
 // Appearance: Dark (how the app starts), Light, or Auto (follows the device's light/dark setting). Stored on this device. index.html applies it
 // before the first paint; this module switches it live and keeps Auto in step with the phone.
-import { el, $ } from './lib.js?v=1.17.3';
-import { icon } from './icons.js?v=1.17.3';
+import { el, $ } from './lib.js?v=1.17.4';
+import { icon } from './icons.js?v=1.17.4';
 const KEY = 'pdfvista.theme', mq = matchMedia('(prefers-color-scheme: light)');
 export const pref = () => { try { return localStorage.getItem(KEY) || 'dark'; } catch { return 'dark'; } };
 export const current = () => document.documentElement.dataset.theme;
