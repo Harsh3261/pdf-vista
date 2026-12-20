@@ -1,12 +1,12 @@
 // All pages at a glance + the bookmarks: a panel that drops from the top on a phone, and sits at the side or along the top on
 // a computer (remembered).
-import { S, onChange } from './state.js?v=1.15.1';
-import { V } from './viewer.js?v=1.15.1';
-import { $, el } from './lib.js?v=1.15.1';
-import { toast } from './ui.js?v=1.15.1';
-import { icon } from './icons.js?v=1.15.1';
-import { thumb } from './panels.js?v=1.15.1';
-import * as DocInfo from './docinfo.js?v=1.15.1';
+import { S, onChange } from './state.js?v=1.15.2';
+import { V } from './viewer.js?v=1.15.2';
+import { $, el } from './lib.js?v=1.15.2';
+import { toast } from './ui.js?v=1.15.2';
+import { icon } from './icons.js?v=1.15.2';
+import { thumb } from './panels.js?v=1.15.2';
+import * as DocInfo from './docinfo.js?v=1.15.2';
 
 let isOpen = false;
 let tab = 'pages'; // 'pages' | 'bookmarks'
