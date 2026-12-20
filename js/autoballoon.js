@@ -1,16 +1,16 @@
 // The sheet behind “Suggest balloons” (1.13.0). It reads the page – a typed drawing from its own text, a scanned one with the stronger reader (reader.js) –
 // lets suggest.js say what would get a balloon, shows each find as a cut-out of the drawing beside what was read, ticked or not, and puts down the balloons
 // that stay ticked: numbered on from the last one, beside their dimension where the drawing is empty, spec filled in. One Undo takes them all away again.
-import { el, freeCanvas, isTouch, uid } from './lib.js?v=1.17.0';
-import { S, checkpoint, emit, textLines, ocrLines, balloonLook, pageMeta, pageAnnots } from './state.js?v=1.17.0';
-import { openSheet, closeSheet, toast } from './ui.js?v=1.17.0';
-import { icon } from './icons.js?v=1.17.0';
-import { V, redrawAll, scrollToPage } from './viewer.js?v=1.17.0';
-import { pick, generalTol, tolBox } from './suggest.js?v=1.17.0';
-import { known } from './ocrfuse.js?v=1.17.0';
-import * as Reader from './reader.js?v=1.17.0';
-import * as Ocr from './ocr.js?v=1.17.0';
-import { specText } from './isir.js?v=1.17.0';
+import { el, freeCanvas, isTouch, uid } from './lib.js?v=1.17.1';
+import { S, checkpoint, emit, textLines, ocrLines, balloonLook, pageMeta, pageAnnots } from './state.js?v=1.17.1';
+import { openSheet, closeSheet, toast } from './ui.js?v=1.17.1';
+import { icon } from './icons.js?v=1.17.1';
+import { V, redrawAll, scrollToPage } from './viewer.js?v=1.17.1';
+import { pick, generalTol, tolBox } from './suggest.js?v=1.17.1';
+import { known } from './ocrfuse.js?v=1.17.1';
+import * as Reader from './reader.js?v=1.17.1';
+import * as Ocr from './ocr.js?v=1.17.1';
+import { specText } from './isir.js?v=1.17.1';
 
 const KINDS = [['dim', 'Dimensions'], ['name', 'Part names & notes on leaders'], ['rating', 'Ratings list'], ['ref', 'Reference ( )'], ['plain', 'Whole numbers'], ['note', 'General notes']];
 const START = { dim: true, name: true, rating: true, ref: false, plain: false, note: false }, KEY = 'pdfvista.suggest';
