@@ -5,6 +5,7 @@ A fast, privacy-first PDF suite that runs 100% locally in your browser. Files ar
 Built by Harsh Patel · Evolved from [PDF Studio](https://github.com/Harsh3261/pdf-studio).
 
 ## What's New & Improved in PDF Vista
+- **Redaction and signatures you can rely on (1.18.0):** redacted words are also taken out of comments' pop-up windows and replies, accessibility tags, shared drawings, form data and other programs' private data, and blacked out in the title and bookmarks; the finished file is read again before it is saved. A signed PDF whose pages changed after signing is now said to be changed.
 - **Suggested balloons (1.13.0):** Balloon → *Suggest* finds the dimensions, part names on leaders and ratings on a drawing, typed or scanned, and ticks what an inspector would balloon; each find is shown as a cut-out beside what was read. It fills in general tolerances from the title block, and takes over balloons made in another program with their numbers and places ([`js/suggest.js`](js/suggest.js), [`js/autoballoon.js`](js/autoballoon.js)).
 - **Curled pages and tiny print:** a scan follows the paper's own bent edges and lays the page flat; very small print is searched for larger, and text in columns is read one column after the other.
 - **PDF → Word (1.14.0):** columns become Word's own columns, what repeats at the head and foot of the pages its header and footer with counting page numbers, shaded tables stay tables.
