@@ -1162,10 +1162,42 @@ body.inl-docked .pb-rest { max-height: 156px; }
 /* the number and the buttons lie on a dark strip over the photo in either look: always light (they were dark on dark in the light one) */
 .pcard .pnum2, .pcard .pbtns .ib { color: #f2f7f6; } .pcard .pbtns .ib:hover:not(:disabled) { color: #fff; background: rgba(255, 255, 255, .14); }
 
-/* ---------- 1.19.0 ---------- */
+/* ---------- 1.20.0 ---------- */
 /* a warning that stays until it is closed */
 #notices { position: fixed; z-index: 425; left: 50%; transform: translateX(-50%); top: calc(var(--top-h) + env(safe-area-inset-top, 0px) + 8px); width: min(560px, calc(100vw - 16px)); display: grid; gap: 8px; max-height: 60vh; overflow-y: auto; }
 .notice { display: flex; align-items: flex-start; gap: 6px; padding: 10px 4px 10px 14px; border-radius: 10px; border: 1px solid var(--err-line); background: var(--err-bg); color: var(--err-fg); font-size: 14px; line-height: 1.4; font-weight: 500; box-shadow: 0 8px 26px rgba(0, 0, 0, .35); overflow-wrap: anywhere; }
 .notice span { flex: 1; min-width: 0; padding: 6px 0; } .notice .ib { width: 44px; height: 44px; margin: -6px 0; color: inherit; } .notice .ib:hover:not(:disabled) { background: rgba(255, 255, 255, .12); }
 .ask-wrong { margin: 0; color: var(--danger); font-size: 13.5px; } .field[aria-invalid="true"] { border-color: var(--danger); }
 #sheetTitle:focus:not(:focus-visible) { outline: none; }
+/* the phone's top bar with a document: room for its name (another file is opened from the search or the start screen) */
+@media (max-width: 520px) { body.has-doc #btnOpen { display: none; } }
+@media (max-width: 899px) { body.has-doc .bname, body.has-doc .cmd-btn kbd { display: none; } }
+@media (min-width: 900px) and (max-width: 1499px) { body.sheet-open .tile .tl { grid-row: 1 / span 2; align-self: center; } }
+#zoomPill.idle { opacity: .66; } /* (at .38 its numbers could not be read over a white page) */
+/* panels: things that lay against each other get room, sliders take the width there is, a chosen status can be seen */
+#sheet :not(.pm-grid, .row, .pm-row) > .field + .field, #sheet .btn.wide + .btn.wide, .modal-card .btn.wide + .btn.wide { margin-top: 8px; }
+#sheet .grp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; } #sheet .grp .grp, #sheet .row .grp { margin: 0; }
+#sheet .grp > input[type="range"] { flex: 1 1 60px; width: auto; min-width: 0; } #sheet .grp > input[type="range"] + .info { min-width: 4.2em; text-align: right; }
+.pm-bates .pm-f + .pm-f { margin-top: 0; }
+.ctrl-status { display: flex; flex-wrap: wrap; gap: 6px; } .ctrl-status .btn::before { content: ''; width: 10px; height: 10px; border-radius: 2px; background: var(--c); box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }
+.ctrl-status .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--raised2); box-shadow: inset 0 0 0 1px var(--accent); }
+#sheet .field + datalist + .field { margin-top: 8px; } details.more > .btn.small { margin: 0 8px 8px 0; }
+.pm-row .hint, .pm-tokens .hint { margin-top: 0 !important; } .batch-job .hint { margin-top: 0 !important; } .batch-job { gap: 0 8px; }
+.home-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); } @media (max-width: 345px) { .home-hero .btn { padding: 0 6px; font-size: 14px; } .tab { min-width: 0; padding: 0; font-size: 11px; flex-shrink: 1; } }
+.section.only { border-top: 0; margin-top: 0; padding-top: 0; }
+@media (max-width: 899px) { #propbar .sel[aria-label="Stamp"] { max-width: 150px; } }
+/* a finger needs 44 px (1.20.0). Only for touch: with a mouse everything keeps its size */
+@media (pointer: coarse) {
+  #sheetTitle:focus { outline: none; }
+  .btn, .btn.small, .tg, .sel, .linkbtn, .seg button, .field, .field.num, .num, .cat-pill, .cmp-item { min-height: 44px; }
+  .btn.small { font-size: 14px; padding: 0 12px; } .seg button { min-width: 44px; } .tg { min-width: 44px; }
+  .chk { min-height: 44px; padding: 11px 0; } .chk input { width: 22px; height: 22px; margin: 0; } .pm-row .chk { padding: 0; }
+  #sheet summary, .modal-card summary { min-height: 44px; }
+  #sheet input[type="range"] { height: 44px; }
+  #sheet .sw, .modal-card .sw { width: 34px; height: 34px; position: relative; } #sheet .grp:has(> .sw) { gap: 10px; } #sheet button.sw::after, .modal-card button.sw::after { content: ''; position: absolute; inset: -7px; }
+  .sheet-head .ib, .ib.sm, .modal-card .ib { width: 44px; height: 44px; }
+  .sheet-head { padding: 6px 4px 2px 16px; } .sheet-head h2 { padding-top: 4px; line-height: 1.15; }
+  .bar-nav { width: 36px; height: 44px; border-radius: 8px; } .bar-nav::after { content: ''; position: absolute; inset: 0 -4px; }
+  #propbar .tg, #propbar .btn.small, #propbar .sel, #propbar .num, #propbar .tg.big, #propbar .tg.nud, #propbar .grp .tg { min-height: 44px; max-height: 44px; }
+}
+@media (pointer: coarse) and (min-width: 521px) { #top .ib, #top .btn, .brand, .cmd-btn { min-height: 44px; } #top .ib { min-width: 44px; } }

@@ -3,7 +3,7 @@ import { $, el, isIOS, isTouch, canShareFiles, canShareThis, shareFile, shareMan
 import { icon } from './icons.js?v=1.19.0';
 
 let sheetClose = null, sheetHome = null, sheetFrom = null;
-// where the keyboard was before a panel or question opened, to put it back there afterwards (1.19.0); a tool's button may have been drawn anew meanwhile
+// where the keyboard was before a panel or question opened, to put it back there afterwards (1.20.0); a tool's button may have been drawn anew meanwhile
 const typingIn = (n) => !!n && (/^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName) || n.isContentEditable);
 const whereFrom = () => { const n = document.activeElement; return n && n !== document.body ? { n, t: n.dataset?.t } : null; };
 function backTo(w) { let n = w?.n; if (n && !n.isConnected && w.t) n = document.querySelector(`#toolstrip [data-t="${w.t}"]`); if (n?.isConnected && n.getClientRects().length && !(isTouch && typingIn(n))) n.focus({ preventScroll: true }); }
@@ -21,7 +21,7 @@ export function openSheet(title, build, opts = {}) {
   sheetClose = opts.onClose || null;
   build(body);
   body.scrollTop = 0;
-  if (!sh.contains(document.activeElement) && !typingIn(document.activeElement)) { const h = $('#sheetTitle'); h.tabIndex = -1; h.focus({ preventScroll: true }); } // (the keyboard and VoiceOver start in the panel, 1.19.0)
+  if (!sh.contains(document.activeElement) && !typingIn(document.activeElement)) { const h = $('#sheetTitle'); h.tabIndex = -1; h.focus({ preventScroll: true }); } // (the keyboard and VoiceOver start in the panel, 1.20.0)
   requestAnimationFrame(() => { if (!body.contains(document.activeElement)) body.scrollTop = 0; });
   return body;
 }
@@ -76,8 +76,8 @@ export function toast(msg, err, small) { // (small, 1.17.0: a word in passing, o
   clearTimeout(tt); tt = setTimeout(() => { t.classList.remove('on'); tt = setTimeout(() => { if (!t.classList.contains('on')) t.textContent = ''; }, 400); }, Math.min(16000, Math.max(err ? 5200 : 2600, 1200 + String(msg).length * 60)));
 } // (once faded, its text goes too: an old message is not left on the page to be read later)
 // a message about the document just closed does not stay up over the next one
-export function clearToast() { clearTimeout(tt); const t = $('#toast'); if (t) { t.classList.remove('on'); t.textContent = ''; } $('#notices')?.remove(); }
-// a warning that must not be missed – a broken signature, words left after a redaction – stays until it is closed (1.19.0)
+export function clearToast() { clearTimeout(tt); const t = $('#toast'); if (t) { t.classList.remove('on'); t.textContent = ''; } }
+// a warning that must not be missed – a broken signature, words left after a redaction – stays until it is closed (1.20.0)
 export function notice(msg) {
   let box = $('#notices'); if (!box) { box = el('div', { id: 'notices', role: 'alert' }); document.body.append(box); }
   if ([...box.children].some(n => n.firstChild.textContent === msg)) return;
@@ -140,7 +140,7 @@ export async function promptText(title, label, value = '', type = 'text', wrong 
   const inp = el('input', { class: 'field', type, value, id: 'askText', ...(wrong ? { 'aria-invalid': 'true', 'aria-describedby': 'askWrong' } : {}) });
   const wrap = el('div', { class: 'col' }, el('label', { for: 'askText', text: label }), inp, wrong ? el('p', { class: 'ask-wrong', id: 'askWrong', role: 'alert', text: wrong }) : null);
   setTimeout(() => { inp.focus({ preventScroll: true }); if (type !== 'password') inp.select?.(); }, 30);
-  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#modalActions .primary')?.click(); });
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('#modalActions .primary')?.click(); } }); // (prevented: the same press went on to the button that gets the keyboard back, and asked again, 1.20.0)
   return modal(title, wrap, [{ label: 'Cancel', value: null }, { label: 'OK', primary: true, value: () => inp.value }], { role: 'dialog' });
 }
 export function ibtn(name, label, onclick, extra = {}) {
@@ -181,7 +181,7 @@ function perFrame(fn) {
   const run = () => { raf = 0; if (!waiting) return; waiting = false; fn(v); };
   return { push(x) { v = x; waiting = true; if (!raf) raf = requestAnimationFrame(run); }, flush() { if (raf) { cancelAnimationFrame(raf); raf = 0; } run(); } };
 }
-// a color said in words, for VoiceOver and the tip (1.19.0; it read out “#e5383b”)
+// a color said in words, for VoiceOver and the tip (1.20.0; it read out “#e5383b”)
 export function colorName(hex) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), d = hi - lo, l = (hi + lo) / 2; if (!(d >= 0)) return hex;
   if (d < 0.14) return l > 0.95 ? 'White' : l < 0.15 ? 'Black' : l > 0.7 ? 'Light gray' : l < 0.35 ? 'Dark gray' : 'Gray';

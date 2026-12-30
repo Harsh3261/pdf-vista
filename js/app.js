@@ -121,7 +121,7 @@ function init() {
   initViewer($('#scroller'), $('#pages'));
   const tabs = $('#tabs');
   for (const t of TABS) tabs.append(el('button', { type: 'button', class: 'tab', role: 'tab', 'data-tab': t.id, 'aria-selected': 'false', html: icon(t.icon) + `<span>${t.label}</span>`, onclick: (e) => { e.preventDefault(); setTab(t.id); } }));
-  tabs.addEventListener('keydown', (e) => { const all = [...tabs.children], i = all.indexOf(e.target), k = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key]; if (i < 0 || k === undefined) return; e.preventDefault(); e.stopPropagation(); const b = all[(k + all.length) % all.length]; setTab(b.dataset.tab, true); b.focus(); }); // (one Tab stop, the arrows go between the groups, 1.19.0)
+  tabs.addEventListener('keydown', (e) => { const all = [...tabs.children], i = all.indexOf(e.target), k = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: all.length - 1 }[e.key]; if (i < 0 || k === undefined) return; e.preventDefault(); e.stopPropagation(); const b = all[(k + all.length) % all.length]; setTab(b.dataset.tab, true); b.focus(); }); // (one Tab stop, the arrows go between the groups, 1.20.0)
   // a tap on tabs/tools must never move the page: don't let them take focus-scroll
   for (const bar of ['#tabs', '#toolstrip', '#propbar']) $(bar).addEventListener('pointerdown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
   const TILE_CATS = [
@@ -145,7 +145,7 @@ function init() {
   };
   const hOpen = $('#heroOpen'), hLink = $('#heroLink'), hBlank = $('#heroBlank'), hMerge = $('#heroMerge');
   if (hOpen) { hOpen.innerHTML = icon('open') + '<span>Open a file</span>'; hOpen.onclick = () => { pendingIntent = null; openPicker(); }; }
-  if (hLink) { hLink.innerHTML = icon('link') + '<span>Link or Drive</span>'; hLink.onclick = () => Remote.openRemoteSheet({ title: 'Open from a link or Google Drive', accept: 'all', multiple: true, onFiles: (fs) => openFiles(fs) }); }
+  if (hLink) { hLink.innerHTML = icon('link') + '<span>Link or Drive</span>'; hLink.onclick = () => Remote.openRemoteSheet({ title: 'Link or Drive', accept: 'all', multiple: true, onFiles: (fs) => openFiles(fs) }); }
   if (hBlank) { hBlank.innerHTML = icon('blank') + '<span>Blank page</span>'; hBlank.onclick = () => newBlank(); }
   if (hMerge) { hMerge.innerHTML = icon('insert') + '<span>Merge PDFs</span>'; hMerge.onclick = () => launchTile('merge'); }
   const tiles = $('#tiles');
@@ -322,7 +322,7 @@ function init() {
     if (urls.length) {
       openFromUrl(urls, mode).catch(e => {
         toast(e.message, true);
-        Remote.openRemoteSheet({ title: 'Open from a link or Google Drive', accept: mode === 'report' || mode === 'photos' ? 'images' : 'all', multiple: true, onFiles: (fs) => (mode === 'report' ? Report.photosChosen(fs) : mode === 'photos' ? (Panels.openPhotos(), Panels.photosAdd(fs)) : openFiles(fs)) });
+        Remote.openRemoteSheet({ title: 'Link or Drive', accept: mode === 'report' || mode === 'photos' ? 'images' : 'all', multiple: true, onFiles: (fs) => (mode === 'report' ? Report.photosChosen(fs) : mode === 'photos' ? (Panels.openPhotos(), Panels.photosAdd(fs)) : openFiles(fs)) });
       });
     }
   })();
@@ -506,7 +506,7 @@ function showEmpty(on) {
 // while there is something to go back to; with nothing left, Back leaves the app as before.
 const tabBack = []; let backHeld = false;
 const pagesOver = () => narrow() && !$('#sidebar').hidden; // (the pages panel, dropped over the document on a phone)
-const topmost = () => cmdUI?.isOpen() ? () => cmdUI.closePalette() : modalOpen() ? cancelModal : $('#zmenu') ? () => $('#zVal').click() : null; // (what lies over everything else, 1.19.0)
+const topmost = () => cmdUI?.isOpen() ? () => cmdUI.closePalette() : modalOpen() ? cancelModal : $('#zmenu') ? () => $('#zVal').click() : null; // (what lies over everything else, 1.20.0)
 const cmpOpen = () => document.querySelector('#cmp [aria-label="Close compare"]');
 function canStepBack() { return !!topmost() || !!cmpOpen() || !!document.querySelector('.cam [data-act="cam-close"]') || !$('#sheet').hidden || pagesOver() || !$('#tray').hidden || tabBack.length > 0; }
 function holdBack() { if (!backHeld && canStepBack()) { try { history.pushState({ pdfStudioBack: 1 }, ''); backHeld = true; } catch { } } }
@@ -1168,7 +1168,7 @@ function openMerge() {
     b.addEventListener('dragover', (e) => { e.preventDefault(); e.stopPropagation(); });
     b.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); document.body.classList.remove('dragover'); const fs = [...(e.dataTransfer?.files || [])]; if (fs.length) addFiles(fs); });
     const addBtn = el('button', { type: 'button', class: 'btn', 'data-merge': 'add', html: icon('insert') + '<span>Add PDFs</span>', onclick: () => pick.click() });
-    const linkBtn = el('button', { type: 'button', class: 'btn', 'data-merge': 'link', html: icon('link') + '<span>Link or Drive</span>', onclick: () => Remote.openRemoteSheet({ title: 'Add to Merge from a link or Google Drive', accept: 'all', multiple: true, onFiles: (fs) => { addFiles(fs); openMerge(); }, onBack: () => openMerge() }) });
+    const linkBtn = el('button', { type: 'button', class: 'btn', 'data-merge': 'link', html: icon('link') + '<span>Link or Drive</span>', onclick: () => Remote.openRemoteSheet({ title: 'Link or Drive', accept: 'all', multiple: true, onFiles: (fs) => { addFiles(fs); openMerge(); }, onBack: () => openMerge() }) });
     go.onclick = async () => {
       if (!mergeFiles.length) return;
       const chosen = [...mergeFiles];
@@ -1432,7 +1432,7 @@ function initKeys() {
     // Ctrl+Z, Delete or the arrow keys
     const ae = document.activeElement, typing = (ae?.tagName === 'INPUT' && !/^(color|range|checkbox|radio|button|submit|reset|file|image)$/.test(ae.type)) || /^(TEXTAREA|SELECT)$/.test(ae?.tagName) || ae?.isContentEditable;
     const mod = e.ctrlKey || e.metaKey;
-    if (modalOpen() || !$('#busy').hidden) { if (mod && /^[bdfhkops]$/i.test(e.key)) e.preventDefault(); return; } // (a question or a running job: no key reaches the document behind it, 1.19.0)
+    if (modalOpen() || !$('#busy').hidden) { if (mod && /^[bdfhkops]$/i.test(e.key)) e.preventDefault(); return; } // (a question or a running job: no key reaches the document behind it, 1.20.0)
     if (mod && e.key.toLowerCase() === 'k') { e.preventDefault(); cmdUI?.isOpen() ? cmdUI.closePalette() : cmdUI?.openPalette(); return; }
     if (cmdUI?.isOpen()) return;
     if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); openPicker(); return; }
