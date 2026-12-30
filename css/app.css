@@ -1172,7 +1172,6 @@ body.inl-docked .pb-rest { max-height: 156px; }
 /* the phone's top bar with a document: room for its name (another file is opened from the search or the start screen) */
 @media (max-width: 520px) { body.has-doc #btnOpen { display: none; } }
 @media (max-width: 899px) { body.has-doc .bname, body.has-doc .cmd-btn kbd { display: none; } }
-#zoomPill.idle { opacity: .66; } /* (at .38 its numbers could not be read over a white page) */
 /* panels: things that lay against each other get room, sliders take the width there is, a chosen status can be seen */
 #sheet :not(.pm-grid, .row, .pm-row) > .field + .field, #sheet .btn.wide + .btn.wide, .modal-card .btn.wide + .btn.wide { margin-top: 8px; }
 #sheet .grp { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; font-size: 14px; } #sheet .grp .grp, #sheet .row .grp { margin: 0; }
