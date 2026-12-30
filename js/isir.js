@@ -373,6 +373,7 @@ export function openBalloon(o, fromDrawing, opt = {}) {
         for (const x of kinds.children) x.setAttribute('aria-pressed', String(x.dataset.kind === k)); show(); upd(); } })));
     const tolBox = el('div', { class: 'pm-bates' }, f('Nominal', 'nom', numA), f('Unit', 'unit'), f('+ tolerance', 'plus', numA, true), f('− tolerance', 'minus', { ...numA, placeholder: 'same as +' }, true), f('ISO fit', 'fit', { placeholder: 'e.g. f7', autocapitalize: 'off', maxlength: 5 }));
     const genB = el('button', { type: 'button', class: 'btn small', 'data-act': 'isir-general', onclick: () => { touch(); o.generalTol = true; applyGeneral(o); for (const x of F) x.value = sp[x.dataset.spec] ?? ''; upd(); } }), fitB = el('button', { type: 'button', class: 'btn small', 'data-act': 'isir-fit', onclick: () => { touch(); const x = fitLimits(num(sp.nom), sp.fit); o.iso = true; o.generalTol = false; sp.plus = x.plus; sp.minus = x.minus; for (const y of F) y.value = sp[y.dataset.spec] ?? ''; upd(); } });
+    const offers = el('div', { class: 'row', hidden: '' }, genB, fitB);
     const mmBox = el('div', { class: 'pm-bates' }, f('Minimum', 'min', numA, true), f('Maximum', 'max', numA, true), f('Unit', 'unit'));
     const refBox = el('div', { class: 'pm-bates' }, f('Value', 'nom'), f('Unit', 'unit'));
     const lim = el('p', { class: 'hint', 'data-isir': 'limits' });
@@ -401,7 +402,7 @@ export function openBalloon(o, fromDrawing, opt = {}) {
     const upd = () => {
       const L = limits(sp), bad = problem(sp), g = !bad && !L && sp.kind === 'tol' ? generalFor(sp) : '', x = !bad && !L && sp.kind === 'tol' && sp.fit && sp.unit !== 'in' ? fitLimits(num(sp.nom), sp.fit) : null;
       lim.textContent = bad ? bad + ' Nothing is judged until this is right.' : sp.kind === 'ref' ? 'Basic / reference: not measured.' : sp.kind === 'attr' ? 'Each sample: OK or NG.' : L ? `Accept ${L.lo == null ? '…' : fmtL(L.lo, L)} to ${L.hi == null ? '…' : fmtL(L.hi, L)} ${sp.unit || ''}` : sp.kind === 'tol' && num(sp.nom, sp.unit) != null ? (sp.fit && !x ? `The limits of ${sp.fit} are not kept here: type them from the fit table.` : 'No tolerance on this dimension yet (a general tolerance applies?): type it to judge the values.') : 'Type the nominal and tolerance (or min / max) to judge the values.';
-      lim.classList.toggle('warn', !!bad); genB.hidden = !g; genB.textContent = `Use the general tolerance ± ${g}`; fitB.hidden = !x; if (x) fitB.textContent = `Use ${sp.fit} from ISO 286-2: ${signed(x.up)} / ${signed(x.lo)} mm`;
+      lim.classList.toggle('warn', !!bad); genB.hidden = !g; genB.textContent = `Use the general tolerance ± ${g}`; fitB.hidden = !x; offers.hidden = !g && !x; if (x) fitB.textContent = `Use ${sp.fit} from ISO 286-2: ${signed(x.up)} / ${signed(x.lo)} mm`;
       acts.querySelectorAll('[data-j]').forEach(j => { const v = o.actual[+j.dataset.j], r = judge(sp, v), q = r || (String(v ?? '').trim() && (sp.kind === 'attr' || L) ? 'check' : ''); j.textContent = r ? RES[r] : q ? '?' : ''; j.className = 'isir-j ' + q; });
       const r = result(o), w = r === 'check' || bad ? why(o) : ''; verdict.textContent = `Balloon ${bLabel(o)}: ${r === 'open' ? 'not measured yet' : RES[r]}${w ? ' – ' + w : ''}`; verdict.className = 'isir-verdict ' + r;
       const t = stats(o); sum.hidden = !t; if (t) sum.textContent = statsText(t);
@@ -468,7 +469,7 @@ export function openBalloon(o, fromDrawing, opt = {}) {
       el('button', { type: 'button', class: 'btn' + (results ? ' primary' : ''), 'data-act': 'balloon-next', disabled: at === seq.length - 1 || null, text: at === seq.length - 1 ? 'Last one' : `Next: ${bLabel(seq[at + 1])} ›`, onclick: () => step(1) }),
       el('button', { type: 'button', class: 'btn', 'data-act': 'isir-open', 'aria-label': 'All balloons', title: 'All balloons', html: icon('list') + '<span>All</span>', onclick: () => openIsir() }),
       el('button', { type: 'button', class: 'btn' + (results ? '' : ' primary'), 'data-act': 'balloon-done', html: icon('check') + '<span>Done</span>', onclick: () => { closeSheet(); } }));
-    const specRows = [labRow, two, el('div', { class: 'lbl', text: 'Characteristic' }), desc, el('div', { class: 'row' }, symB), fromD || '', pick, kinds, tolBox, mmBox, refBox], judged = [lim, el('div', { class: 'row' }, genB, fitB), acts, sum, verdict];
+    const specRows = [labRow, two, el('div', { class: 'lbl', text: 'Characteristic' }), desc, el('div', { class: 'row' }, symB), fromD || '', pick, kinds, tolBox, mmBox, refBox], judged = [lim, offers, acts, sum, verdict];
     if (results) b.append(el('p', { class: 'isir-spec', 'data-isir': 'spec' }, el('b', { text: sp.desc || 'Characteristic' }), el('span', { text: specText(sp) })), ...judged, notes, el('div', { class: 'lbl', text: 'Specification' }), ...specRows, look, nav);
     else b.append(...specRows, ...judged, notes, look, nav);
     show(); named();

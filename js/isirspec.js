@@ -76,7 +76,7 @@ export function specText(sp) {
   if (!typed(sp.nom)) return '';
   const p = num(sp.plus), m = num(sp.minus), head = typed(sp.nom) + (sp.fit ? ' ' + sp.fit : '');
   if (problem(sp)) return `${head} ${[typed(sp.plus), typed(sp.minus)].filter(Boolean).join(' / ')} ${u}`.replace(/\s+/g, ' ').trim();
-  const tol = p == null && m == null ? '' : p != null && p >= 0 && (m == null || lower(sp.minus, m) === -p) ? ` ± ${bare(sp.plus)}` : ` ${(p ?? 0) < 0 ? '−' : '+'}${bare(sp.plus) || 0} / ${m != null && lower(sp.minus, m) > 0 ? '+' : '−'}${bare(sp.minus) || 0}`;
+  const tol = p == null && m == null ? '' : p != null && p >= 0 && (m == null || lower(sp.minus, m) === -p) ? ` ± ${bare(sp.plus)}` : ` ${p ? (p < 0 ? '−' : '+') : ''}${bare(sp.plus) || 0} / ${m ? (lower(sp.minus, m) > 0 ? '+' : '−') : ''}${bare(sp.minus) || 0}`;
   return `${head}${tol} ${u}`.trim();
 }
 
