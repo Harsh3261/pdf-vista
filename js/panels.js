@@ -3,7 +3,7 @@ import * as ScanInk from './scanink.js?v=1.19.0';
 import * as Symbols from './symbols.js?v=1.19.0';
 import * as Flow from './flow.js?v=1.19.0';
 import { pagePic, solid, inked, safeName, pdfjsLib, $, el, uid, download, baseName, fmtBytes, makeZip, dataUrlToBytes, rectFromAnchor, frame, rgbToHex, normRect, padRect, readFile, canShareFiles, shareFile, isIOS, isTouch, debounce, freeCanvas } from './lib.js?v=1.19.0';
-import { lineFam, undoDepth, forgetStep, S, charOffsets, ocrLines, spansReplaced, layoutRich, lineDrops, segFace, scriptShift, unlessClosed, checkpoint, emit, replaceSourceBytes, textLines, lineSpans, pageMeta, pageAnnots, viewport, effRot, effView, fontInfo, srcById, sourcesChecked, FAMILIES, fontOptions, textBoxSize, layoutLines, ASC, LINE, lineH, lookOf, measure, cssFont, spansAfterEdit, styleRange, styleAll, styleValue, undo as undoState, redo as redoState, onChange, offChange } from './state.js?v=1.19.0';
+import { lineFam, undoDepth, forgetStep, S, charOffsets, ocrLines, spansReplaced, layoutRich, lineDrops, segFace, scriptShift, unlessClosed, checkpoint, emit, replaceSourceBytes, textLines, lineSpans, pageMeta, pageAnnots, delKey, viewport, effRot, effView, fontInfo, srcById, sourcesChecked, FAMILIES, fontOptions, textBoxSize, layoutLines, ASC, LINE, lineH, lookOf, measure, cssFont, spansAfterEdit, styleRange, styleAll, styleValue, undo as undoState, redo as redoState, onChange, offChange } from './state.js?v=1.19.0';
 import { V, viewFor, redraw, redrawAll, scrollToPage, setZoom, rerender } from './viewer.js?v=1.19.0';
 import { select, findObj, addObj, placeAt, P, deleteSelected, today } from './tools.js?v=1.19.0';
 import { fitText, COMMENT_TYPES, TYPE_LABEL, reflowPage, objBBox } from './objects.js?v=1.19.0';
@@ -51,9 +51,9 @@ export function action(a) {
       toast(on ? '2-page spread view on.' : 'Single-page view on.');
       return;
     }
-    case 'rotl': case 'rotr': return rotatePages(orgSel.size ? [...orgSel] : [cur.key], a === 'rotl' ? -90 : 90);
-    case 'duppage': return duplicatePages(orgSel.size ? [...orgSel] : [cur.key]);
-    case 'delpage': return deletePages(orgSel.size ? [...orgSel] : [cur.key]);
+    case 'rotl': case 'rotr': return rotatePages(ticked(), a === 'rotl' ? -90 : 90);
+    case 'duppage': return duplicatePages(ticked());
+    case 'delpage': return deletePages(ticked());
     case 'insertpdf': return $('#fileInsert').click();
     case 'blank': return insertBlank();
     case 'imgpages': openPhotos(); return $('#fileImages').click();
@@ -90,8 +90,7 @@ export function action(a) {
   }
 }
 export function insertIndex() {
-  if (orgSel.size) { const idx = S.pages.map((p, i) => orgSel.has(p.key) ? i : -1).filter(i => i >= 0); return Math.max(...idx) + 1; }
-  return V.current + 1;
+  const on = new Set(ticked()); return Math.max(...S.pages.map((p, i) => on.has(p.key) ? i : -1)) + 1 || V.current + 1;
 }
 async function confirmClose() {
   if (S.dirty) { const ok = await modal('Close file', 'Discard unsaved changes and close this document?', [{ label: 'Cancel', value: false }, { label: 'Close', value: true, danger: true }]); if (!ok) return; }
@@ -1730,19 +1729,21 @@ async function renderComments() {
         el('button', { type: 'button', class: 'btn small', text: 'Go', onclick: () => { closeSheet(); scrollToPage(r.pi, o.rect || o.quads?.[0]?.slice(4, 8).concat([]) && null); select(r.e.key, o.id); } }),
         el('button', { type: 'button', class: 'btn small danger', text: 'Delete', onclick: () => { select(r.e.key, o.id); deleteSelected(); } })));
     } else {
-      const a = r.a, k = r.e.src + '|' + a.id, del = !!S.delAnnots[k];
+      const a = r.a, k = delKey(r.e, a.id), del = !!S.delAnnots[k];
       const txt = a.contentsObj?.str || a.richText?.str || '';
       const who = a.titleObj?.str || '';
       list.append(el('div', { class: 'item' + (del ? ' deleted' : '') }, el('span', { class: 'pg', text: 'p.' + (r.pi + 1) }),
         el('div', { class: 'meta' }, el('div', { class: 't1', text: ANNOT_LABEL[a.subtype] + (who ? ' · ' + who : '') }), txt ? el('div', { class: 't2', text: txt }) : null),
         el('button', { type: 'button', class: 'btn small', text: 'Go', onclick: () => { closeSheet(); scrollToPage(r.pi, a.rect); } }),
-        el('button', { type: 'button', class: 'btn small' + (del ? '' : ' danger'), text: del ? 'Restore' : 'Delete', onclick: () => { checkpoint(); if (del) delete S.delAnnots[k]; else S.delAnnots[k] = true; emit('annots', r.e.key); renderComments(); } })));
+        el('button', { type: 'button', class: 'btn small' + (del ? '' : ' danger'), text: del ? 'Restore' : 'Delete', onclick: () => { checkpoint(); const all = rows.filter(x => x.e === r.e && x.a).map(x => x.a), take = (q) => { const kq = delKey(r.e, q.id); if (del) delete S.delAnnots[kq]; else S.delAnnots[kq] = true; for (const z of all) if (z.inReplyTo === q.id) take(z); }; take(a); /* (with the answers to it, 1.19.0) */ emit('annots', r.e.key); renderComments(); } })));
     }
   }
 }
 
 // ---------- pages ----------
 const orgSel = new Set();
+// the pages a page tool works on: those ticked while Organize is open, else the one in view (1.19.0: ticks of a closed list, even of another file, were deleted or turned unseen)
+const ticked = () => { const sh = $('#sheet'), on = !sh.hidden && sh.dataset.kind === 'organizer' ? S.pages.filter(p => orgSel.has(p.key)) : []; return (on.length ? on : [S.pages[V.current]]).filter(Boolean).map(p => p.key); };
 async function rotatePages(keys, d) {
   checkpoint();
   for (const k of keys) { const e = entryByKey(k); if (e) e.rot = ((e.rot + d) % 360 + 360) % 360; }
@@ -1758,26 +1759,29 @@ async function deletePages(keys) {
 export function duplicatePages(keys) {
   checkpoint();
   const out = [];
-  for (const p of S.pages) { out.push(p); if (keys.includes(p.key)) { const c = structuredClone(p); c.key = uid('p'); c.objs.forEach(o => o.id = uid()); out.push(c); } }
+  for (const p of S.pages) { out.push(p); if (keys.includes(p.key)) { const c = structuredClone(p); c.key = uid('p'); const ids = new Map(c.objs.map(o => [o.id, uid()])); for (const o of c.objs) { o.id = ids.get(o.id); for (const [q, k] of [[o, 'below'], [o.measure, 'img']]) if (ids.has(q?.[k])) q[k] = ids.get(q[k]); } /* (1.19.0: a measure's photo too – new ones on the copy had no scale) */
+    if (c.src) { c.copy = uid('c'); for (const k of Object.keys(S.delAnnots)) { const [id, of] = k.slice(p.src.length + 1).split('~'); if (k.startsWith(p.src + '|') && (of || '') === (p.copy || '')) S.delAnnots[delKey(c, id)] = S.delAnnots[k]; } }
+    out.push(c); } }
   S.pages = out; emit('pages');
 }
 async function insertBlank() {
   const at = insertIndex();
   const ref = S.pages[at - 1] || S.pages[0];
   let w = 612, h = 792;
-  if (ref) { const m = await pageMeta(ref); const v = effView(ref, m); w = v[2] - v[0]; h = v[3] - v[1]; if (effRot(ref, m) % 180) [w, h] = [h, w]; }
+  if (ref) { const m = await pageMeta(ref); const v = effView(ref, m); w = (v[2] - v[0]) * (m.unit || 1); h = (v[3] - v[1]) * (m.unit || 1); if (effRot(ref, m) % 180) [w, h] = [h, w]; }
   checkpoint();
   S.pages.splice(at, 0, { key: uid('p'), src: null, idx: 0, rot: 0, crop: null, blank: { w: Math.round(w), h: Math.round(h) }, objs: [] });
   emit('pages'); toast('Blank page inserted.');
 }
-export function cropAll() {
+export async function cropAll() {
   const e = S.pages[V.current];
   if (!e?.crop) { toast('Drag a crop area on a page first.'); return; }
-  checkpoint();
-  for (const p of S.pages) if (p !== e) {
-    if (p.src === e.src || !p.src) p.crop = e.crop.slice();
-  }
-  emit('pages'); toast('Crop applied to all pages.');
+  // the same margins on every page as it is shown (1.19.0: the same place on a page of another size ran past its edge, and pages of a merged file were left out without a word)
+  const box = async (p) => viewport(p, await pageMeta(p), 1, true), v0 = await box(e), c = v0.convertToViewportRectangle(e.crop), m = [Math.min(c[0], c[2]), Math.min(c[1], c[3]), v0.width - Math.max(c[0], c[2]), v0.height - Math.max(c[1], c[3])], put = []; let small = 0;
+  for (const p of S.pages) if (p !== e) { const v = await box(p); if (v.rotation === v0.rotation && v.viewBox.every((x, i) => x === v0.viewBox[i])) { put.push([p, e.crop.slice()]); continue; }
+    const w = v.width - m[0] - m[2], h = v.height - m[1] - m[3]; if (w < 36 || h < 36) { small++; continue; } const a = v.convertToPdfPoint(m[0], m[1]), b = v.convertToPdfPoint(m[0] + w, m[1] + h); put.push([p, [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]]); }
+  checkpoint(); for (const [p, q] of put) p.crop = q;
+  emit('pages'); toast(small ? `Crop applied. ${small} page${small > 1 ? 's are' : ' is'} too small for it and stay${small > 1 ? '' : 's'} as ${small > 1 ? 'they were' : 'it was'}.` : 'Crop applied to all pages.');
 }
 export function resetCrop(all) {
   checkpoint();
@@ -1816,7 +1820,7 @@ function openOrganizer() {
   openSheet('Pages', (b) => {
     const bar = el('div', { class: 'orgbar' });
     const btn = (ic, label, fn) => ibtn(ic, label, fn);
-    const selKeys = () => orgSel.size ? [...orgSel] : [S.pages[V.current].key];
+    const selKeys = ticked;
     bar.append(
       btn('check', 'Select all', () => { if (orgSel.size === S.pages.length) orgSel.clear(); else S.pages.forEach(p => orgSel.add(p.key)); renderGrid(); }),
       btn('rotl', 'Left', () => rotatePages(selKeys(), -90)), btn('rotr', 'Right', () => rotatePages(selKeys(), 90)),
@@ -2069,7 +2073,7 @@ export function openSave(opts = {}) {
       }
       if (matching.size) { await looksMatched(); if (my !== building) return; }
       if (!copy) S.fileName = fileName();
-      const r = await buildPdf({ ...saveOpts, sanitize: !!opts._sanitize, ...(A ? { flattenAnnots: true, flattenForms: true } : {}), compress: null, progress: (m) => { if (my === building) status.textContent = m; } });
+      const r = await buildPdf({ ...saveOpts, sanitize: !!opts._sanitize, ...(A ? { flattenAnnots: true, flattenForms: true, plainMarks: true } : {}), compress: null, progress: (m) => { if (my === building) status.textContent = m; } });
       if (my !== building) return;
       let lockNote = opts._sanitize ? ' · sanitized' : '';
       if (A) { // the archive copy, made here; its buttons then deliver it
@@ -2195,6 +2199,12 @@ export function parseRange(txt, n) {
   }
   return out.length ? out : null;
 }
+// p3-5, p1,3 – the pages of a part, by their runs (1.19.0: “1,3” and “1-3” got one name, and one of the two was lost when the ZIP was opened)
+const partNames = new Set();
+function partName(idx, k) {
+  if (!k) partNames.clear(); const runs = []; for (const i of idx) { const l = runs[runs.length - 1]; if (l && l[1] === i - 1) l[1] = i; else runs.push([i, i]); }
+  let n = 'p' + runs.map(([a, z]) => a === z ? a + 1 : `${a + 1}-${z + 1}`).join(','); if (n.length > 40) n = n.slice(0, 40).replace(/,[^,]*$/, '') + '…'; const n0 = n; for (let q = 2; partNames.has(n); q++) n = `${n0} (${q})`; partNames.add(n); return n;
+}
 function openExport(focus = 'save') {
   const n = S.pages.length;
   const selIdx = () => S.pages.map((p, i) => orgSel.has(p.key) ? i : -1).filter(i => i >= 0);
@@ -2302,7 +2312,7 @@ const one = imgs.length === 1, parts = imgs.map((bytes, k) => ({ name: nm(idx[k]
         stoppable('Splitting…');
         try {
           const files = [];
-          for (let g = 0; g < groups.length; g++) { busy(`Writing part ${g + 1} of ${groups.length}…`); const bytes = await subsetPdf(r.bytes, groups[g]); const a = groups[g][0] + 1, z = groups[g][groups[g].length - 1] + 1; files.push({ name: `${baseName(S.fileName)}-${a === z ? 'p' + a : 'p' + a + '-' + z}.pdf`, bytes }); }
+          for (let g = 0; g < groups.length; g++) { busy(`Writing part ${g + 1} of ${groups.length}…`); const bytes = await subsetPdf(r.bytes, groups[g]); files.push({ name: `${baseName(S.fileName)}-${partName(groups[g], files.length)}.pdf`, bytes }); }
           busy(null);
           await deliverFile(makeZip(files), baseName(S.fileName) + '-split.zip', 'application/zip', files.length + ' PDFs', { files, what: 'PDFs' });
         } catch (e) { if (!isStopped(e)) throw e; toast('Stopped.'); } finally { busy(null); }

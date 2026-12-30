@@ -297,6 +297,9 @@ export function redo() { return step(redoStack, undoStack); }
 export const canUndo = () => undoStack.length > 0;
 export const undoDepth = () => undoStack.length; // (for the tests)
 export const canRedo = () => redoStack.length > 0;
+// the document is still the file as it was opened: nothing on screen that is not in its bytes (1.19.0: signing took the opened file for the saved one, without what had been filled in)
+export const asOpened = (src) => S.pages.length === src.count && S.pages.every((p, i) => p.src === src.id && p.idx === i && !p.rot && !p.crop && !p.objs.length && !p.ocr?.words?.length && !p.look)
+  && !Object.keys(S.formValues).some(k => k.startsWith(src.id + '|')) && !Object.values(S.delAnnots).some(Boolean) && !Object.values(S.marks || {}).some(Boolean) && !S.bmEdited && !S.docInfo;
 export function clearHistory() { undoStack.length = 0; redoStack.length = 0; }
 
 // ---------- sources ----------
@@ -345,7 +348,7 @@ export async function pageMeta(entry) {
   const file = srcById(entry.src); if (!file) throw new FileClosed();
   const p = (async () => {
     const page = await file.pdf.getPage(entry.idx + 1);
-    return { view: page.view.slice(), rotate: page.rotate || 0, page };
+    return { view: page.view.slice(), rotate: page.rotate || 0, page, unit: page.userUnit > 0 ? page.userUnit : 1 }; // (unit: points in one unit of the page, large drawings)
   })();
   metaCache.set(k, p);
   return p;
@@ -630,6 +633,8 @@ export function lineSpans(L, a, b) {
   return one;
 }
 
+// a comment of the file deleted here: kept with the file, for a duplicated page with that copy (1.19.0)
+export const delKey = (e, id) => e.src + '|' + id + (e.copy ? '~' + e.copy : '');
 // Existing annotations (from the file) per page.
 const annCache = new Map();
 export function pageAnnots(entry) {

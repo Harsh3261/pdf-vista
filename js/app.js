@@ -3,7 +3,9 @@ import * as Measure from './measure.js?v=1.19.0';
 import * as Flow from './flow.js?v=1.19.0';
 import { safeName, $, $$, el, readFile, loadImage, uid, debounce, frame, rectFromAnchor, baseName, fmtBytes, isTouch, isIOS, edgeFor } from './lib.js?v=1.19.0';
 import { S, addSource, replaceSourceBytes, newEntry, onChange, emit, checkpoint, undo, redo, canUndo, canRedo, clearHistory, pageMeta, effRot, effView, FAMILIES, fontOptions, srcById, resetCaches, textBoxSize, balloonNext, subLetter } from './state.js?v=1.19.0';
-import { V, initViewer, syncPages, setZoom, scrollToPage, redraw, redrawAll, rerender, rebuildLayers, viewFor, layoutAll } from './viewer.js?v=1.19.0';
+import { V, initViewer, syncPages, setZoom, scrollToPage, redraw, redrawAll, rerender, rebuildLayers, viewFor, layoutAll, boxOn, showValues } from './viewer.js?v=1.19.0';
+import * as Calc from './formcalc.js?v=1.19.0';
+import * as Marks from './marks.js?v=1.19.0';
 import { attachPage, DRAW_TOOLS, P, saveProps, propKey, H, select, selectAllOnPage, deleteSelected, alignSelected, duplicateSelected, copySelected, pasteSelected, hasClipboard, reorderSelected, findObj, placeAt, cancelDrag, addObj } from './tools.js?v=1.19.0';
 import { fitText, TYPE_LABEL, reflowPage } from './objects.js?v=1.19.0';
 import { icon } from './icons.js?v=1.19.0';
@@ -211,16 +213,18 @@ function init() {
     // Photo Report: moving to another page drops a selection left on the previous one (and its toolbar)
     if (S.report && V.selected && V.selPage !== S.pages[V.current]?.key && !Panels.richEditing()) select(null, null);
   };
-  V.hooks.fieldFocus = (inp) => { editingField = null; keepVisible(inp); };
-  V.hooks.fieldInput = (key, v) => { if (editingField !== key) { checkpoint(); editingField = key; } S.formValues[key] = v; markDirty(); };
-  V.hooks.fieldBlur = (pv) => { editingField = null; rerenderSrc(pv.entry.src); };
+  V.hooks.fieldFocus = (inp, key) => { editingField = null; const src = srcById(key.split('|')[0]); if (src) Calc.formOf(src); keepVisible(inp); };
+  // what follows from a value (1.19.0): the form's own totals, the same field elsewhere, and a word where the form does more than can be done here
+  const told = new WeakSet(), follow = (key, typing) => { const [sid] = key.split('|'), src = srcById(sid); Calc.follow(sid, typing && key.slice(sid.length + 1)).then(async (did) => { if (src !== srcById(sid)) return; showValues(sid); if (did.length && !typing) rerenderSrc(sid); const hand = typing || told.has(src) ? [] : Calc.byHand(await Calc.formOf(src)); if (hand.length) { told.add(src); toast(Calc.handNote(hand), true); } }); };
+  V.hooks.fieldInput = (key, v) => { if (editingField !== key) { checkpoint(); editingField = key; } S.formValues[key] = v; markDirty(); follow(key, true); };
+  V.hooks.fieldBlur = (pv, key) => { const was = editingField; editingField = null; rerenderSrc(pv.entry.src); if (was) follow(key); };
   V.hooks.fieldToggle = (pv, a, key) => {
     checkpoint();
-    if (a.checkBox) { const cur = key in S.formValues ? S.formValues[key] : (!!a.fieldValue && a.fieldValue !== 'Off' && a.fieldValue === a.exportValue); S.formValues[key] = !cur; }
+    if (a.checkBox) S.formValues[key] = boxOn(a, key) ? 'Off' : a.exportValue; // (its own value, 1.19.0: boxes of one name can stand for different answers)
     else { const cur = key in S.formValues ? S.formValues[key] : a.fieldValue; S.formValues[key] = (cur === a.buttonValue && !a.noToggleToOff) ? 'Off' : a.buttonValue; }
-    markDirty(); rerenderSrc(pv.entry.src);
+    markDirty(); rerenderSrc(pv.entry.src); follow(key);
   };
-  V.hooks.fieldChoice = (pv, key, v) => { checkpoint(); S.formValues[key] = v; markDirty(); rerenderSrc(pv.entry.src); };
+  V.hooks.fieldChoice = (pv, key, v) => { checkpoint(); S.formValues[key] = v; markDirty(); rerenderSrc(pv.entry.src); follow(key); };
   V.hooks.sigField = (pv, rect) => Panels.signInto(pv, rect);
   V.hooks.editLine = (pv, L) => Panels.editLine(pv, L);
   V.hooks.findBoxes = (pv) => { Panels.findBoxes(pv).catch(() => { }); };
@@ -414,7 +418,7 @@ async function checkUpdate() {
   } catch { /* offline: keep running the cached release */ }
 }
 
-function rerenderSrc(src) { for (const pv of V.views.values()) if (pv.entry.src === src && pv.visible) pv.render(true); }
+function rerenderSrc(src) { for (const pv of V.views.values()) if (pv.entry.src === src) { if (pv.visible) pv.render(true); else pv.renderedKey = ''; } } // (one drawn ahead is drawn anew when it comes on screen, 1.19.0)
 function markDirty() { S.dirty = true; updateChrome(); }
 
 async function onModelChange(kind, key) {
@@ -1274,16 +1278,16 @@ async function repairForSaving(src, name) {
 }
 export async function insertFiles(files, at, fresh) {
   busy('Opening…'); opening++;
-  let added = 0; const no = docNo, gone = () => no !== docNo;
+  let added = 0; const no = docNo, gone = () => no !== docNo, missed = []; let pics = 0;
   const drop = (src) => { const i = S.sources.indexOf(src); if (i >= 0) S.sources.splice(i, 1); src.pdf.destroy?.(); };
   try {
     const entries = [];
     for (const f of files) {
-      if (f.type.startsWith('image/')) continue;
+      if (f.type.startsWith('image/')) { busy('Adding images…'); const e = await imageEntry(f); if (gone()) return; if (e) { entries.push(e); pics++; } continue; } // (at its place in the list, 1.19.0: pictures all went to the end)
       try {
-        const bytes = await readFile(f); if (gone()) return;
+        const bytes = await readFile(f), again = fresh && files.length === 1 ? await Marks.takeOut(bytes) : null; if (gone()) return;
         let src;
-        try { src = await addSource(bytes, f.name, askPassword); }
+        try { src = await addSource(again?.bytes || bytes, f.name, askPassword); }
         catch (e) {
           if (e?.name === 'PasswordException' || /password|destroy/i.test(e?.message || '')) throw e;
           if (gone()) return;
@@ -1292,6 +1296,7 @@ export async function insertFiles(files, at, fresh) {
         if (!src.count) { drop(src); throw new Error('it has no pages'); }
         if (gone()) { drop(src); return; }
         src.checked.then(() => { if (src.encrypted === 'unparsable') repairForSaving(src, f.name); }); // opens, but could not be written back (checked after the pages show, 2.46.3)
+        if (again && !src.repaired) { S.marks = again.marks; const what = [['hf', 'header and footer'], ['wm', 'watermark'], ['ctrl', 'document control line']].filter(([k]) => again.marks[k]).map(x => x[1]); setTimeout(() => toast(`The ${what.length > 1 ? what.slice(0, -1).join(', ') + ' and ' + what[what.length - 1] : what[0]} of this file can still be changed or removed – Pages.`), 700); }
         const mine = []; for (let i = 0; i < src.count; i++) mine.push(newEntry(src.id, i));
         entries.push(...mine);
         // saved here before with ISIR balloons? they come back as live balloons
@@ -1312,21 +1317,20 @@ export async function insertFiles(files, at, fresh) {
       } catch (e) {
         if (gone()) return;
         console.warn(e);
-        busy(null); toast(e?.name === 'PasswordException' || /password|destroy/i.test(e?.message || '') ? `“${f.name}” was not opened: it needs its password.` : `“${f.name}” could not be opened: ${e.message || 'not a valid PDF'}`, true);
+        missed.push(e?.name === 'PasswordException' || /password|destroy/i.test(e?.message || '') ? `“${f.name}” was not opened: it needs its password.` : `“${f.name}” could not be opened: ${e.message || 'not a valid PDF'}`);
+        busy(null); toast(missed[missed.length - 1], true);
       }
     }
     if (entries.length) {
       if (!fresh) checkpoint();
       S.pages.splice(at, 0, ...entries); added += entries.length;
     }
-    const imgs = files.filter(f => f.type.startsWith('image/'));
-    if (imgs.length) { busy(null); await imagesAsPages(imgs, at + entries.length, fresh && !entries.length); if (gone()) return; }
     if (!S.pages.length) { showEmpty(true); return; }
     if (fresh) { V.scroller.scrollTop = 0; V.scroller.scrollLeft = 0; }
     showEmpty(false);
     for (const pv of V.views.values()) pv.el.classList.toggle('drawing', DRAW_TOOLS.has(V.tool));
     await syncPages(); if (gone()) return;
-    if (fresh) { if (V.scroller.scrollTop < 40) V.scroller.scrollTop = 0; applyIntent(); }
+    if (fresh) { if (V.scroller.scrollTop < 40) V.scroller.scrollTop = 0; if (pics) { emit('pages'); toast(`${pics} image page${pics > 1 ? 's' : ''} added.`); } applyIntent(); }
     else if (added) {
       // where they went (2.47.1): after the page in view – said, and shown, so a merge is not a hunt through the pages
       emit('pages');
@@ -1334,6 +1338,7 @@ export async function insertFiles(files, at, fresh) {
       toast(`${added} page${added > 1 ? 's' : ''} added ${where} (page${added > 1 ? `s ${at + 1}–${at + added}` : ' ' + (at + 1)}). To move them: Pages → Organize.`);
       setTimeout(() => { try { scrollToPage(at); } catch { } }, 60);
     }
+    if (missed.length && files.length > 1) toast(missed.join(' '), true); // (last, or the next message covers it: a merged file that lacks one was easy to miss, 1.19.0)
   } catch (e) { if (!gone()) throw e; // (closed while its pages were being laid out)
   } finally { opening--; if (!gone() || !opening) busy(null); updateChrome(); } // (another file being opened meanwhile keeps its message)
 }
@@ -1365,18 +1370,17 @@ export async function fileToAsset(file, maxDim = 3000, { thumb = 0 } = {}) {
     return a;
   } finally { URL.revokeObjectURL(url); }
 }
+async function imageEntry(f) {
+  try {
+    const a = await fileToAsset(f), k = 792 / Math.max(a.w, a.h), w = Math.round(a.w * k), h = Math.round(a.h * k);
+    return { key: uid('p'), src: null, idx: 0, rot: 0, crop: null, blank: { w, h }, objs: [{ id: uid(), type: 'image', asset: a.id, rot: 0, rect: [0, 0, w, h], base: true }] };
+  } catch { toast(`“${f.name}” could not be read as an image.`, true); return null; }
+}
 export async function imagesAsPages(files, at, fresh) {
   busy('Adding images…'); const no = docNo;
   try {
     const entries = [];
-    for (const f of files) {
-      try {
-        const a = await fileToAsset(f);
-        const k = 792 / Math.max(a.w, a.h); const w = Math.round(a.w * k), h = Math.round(a.h * k);
-        const e = { key: uid('p'), src: null, idx: 0, rot: 0, crop: null, blank: { w, h }, objs: [{ id: uid(), type: 'image', asset: a.id, rot: 0, rect: [0, 0, w, h], base: true }] };
-        entries.push(e);
-      } catch (e) { toast(`“${f.name}” could not be read as an image.`, true); }
-    }
+    for (const f of files) { const e = await imageEntry(f); if (e) entries.push(e); }
     if (!entries.length || no !== docNo) return; // (closed meanwhile)
     if (!fresh && S.pages.length) checkpoint();
     S.pages.splice(at, 0, ...entries);
