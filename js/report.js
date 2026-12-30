@@ -178,7 +178,7 @@ async function rotateReportPhoto() {
     }
   }
   emit('objs', e.key); S.dirty = true; updateChrome();
-  toast('Rotated photo 90°.');
+  toast('Photo turned a quarter turn.');
 }
 async function readPhotos(files) {
   const out = [];
@@ -214,7 +214,7 @@ export function openReportStart() {
     const sm = el('textarea', { class: 'field', rows: 3, placeholder: 'A few lines about this report', 'aria-label': 'Description (optional)', autocapitalize: 'sentences', spellcheck: 'true' });
     sm.value = pendingSummary;
     sm.addEventListener('input', () => { pendingSummary = sm.value; });
-    b.append(el('div', { class: 'col' }, el('label', { text: 'Description — optional' }), sm, el('p', { class: 'hint', text: 'Centered under the title on page 1. Leave it blank and nothing prints.' })));
+    b.append(el('div', { class: 'col' }, el('label', { text: 'Description – optional' }), sm, el('p', { class: 'hint', text: 'Centered under the title on page 1. Leave it blank and nothing prints.' })));
     const laySeg = el('div', { class: 'seg', role: 'group', 'aria-label': 'Photos per page' },
       ...[1, 2].map(n => el('button', { type: 'button', 'data-pp': String(n), 'aria-pressed': String(perPagePref === n), text: n === 1 ? '1 photo / page' : '2 photos / page', onclick: () => { setPerPage(n); laySeg.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(+x.dataset.pp === n))); } })));
     const fCb = el('input', { type: 'checkbox', 'data-act': 'report-footer-opt' }); fCb.checked = footerPref;
@@ -224,7 +224,7 @@ export function openReportStart() {
       el('label', { class: 'check-row' }, fCb, el('span', { text: 'Add date, time & page number footer on photo pages' })),
       el('div', { class: 'save-actions' }, el('button', { type: 'button', class: 'btn primary big wide', 'data-act': 'first-photo', html: icon('image') + '<span>Add first photo</span>', onclick: () => { pendingTitle = t.value; pendingSummary = sm.value; triggerPhotoPick('normal'); } }),
         el('button', { type: 'button', class: 'btn big wide', 'data-act': 'first-camera', html: icon('scan') + '<span>Take photos with the camera</span>', onclick: () => { pendingTitle = t.value; pendingSummary = sm.value; closeSheet(true); camera(); } }),
-        el('button', { type: 'button', class: 'btn big wide', 'data-act': 'first-link', html: icon('link') + '<span>Add photos from Link / Drive</span>', onclick: () => { pendingTitle = t.value; pendingSummary = sm.value; Remote.openRemoteSheet({ title: 'Add Photos from Link / Drive', accept: 'images', multiple: true, onFiles: (fs) => photosChosen(fs) }); } })),
+        el('button', { type: 'button', class: 'btn big wide', 'data-act': 'first-link', html: icon('link') + '<span>Add photos from a link or Drive</span>', onclick: () => { pendingTitle = t.value; pendingSummary = sm.value; Remote.openRemoteSheet({ title: 'Add photos from a link or Google Drive', accept: 'images', multiple: true, onFiles: (fs) => photosChosen(fs) }); } })),
       el('p', { class: 'hint', text: 'On a phone you can take the photo now or pick it from your library.' }));
     setTimeout(() => t.focus({ preventScroll: true }), 0);
   }, { kind: 'report-start' });
@@ -275,7 +275,7 @@ function pairExistingPage(idx, secondAsset, extraAssets = []) {
   syncReportFooters();
   S.dirty = true; updateChrome();
   setTimeout(() => scrollToPage(idx), 60);
-  toast('Split this page side-by-side (Landscape Letter) — each photo has its own description.');
+  toast('Split this page side-by-side (landscape Letter): each photo has its own description.');
 }
 function appendPhotos(assets, asSideBySide = false) {
   checkpoint();
@@ -291,9 +291,9 @@ function appendPhotos(assets, asSideBySide = false) {
   S.dirty = true; updateChrome();
   setTimeout(() => scrollToPage(at), 60);
   if (asSideBySide && assets.length === 1) {
-    toast('Left photo added — tap Side-by-side again to add the right photo.');
+    toast('Left photo added – tap Side-by-side again to add the right photo.');
   } else {
-    toast(asSideBySide ? `${added.length} Landscape side-by-side page${added.length > 1 ? 's' : ''} added.` : `${added.length} page${added.length > 1 ? 's' : ''} added.`);
+    toast(asSideBySide ? `${added.length} landscape side-by-side page${added.length > 1 ? 's' : ''} added.` : `${added.length} page${added.length > 1 ? 's' : ''} added.`);
   }
 }
 
@@ -377,14 +377,14 @@ function moveReportPage(i, dir) {
 }
 export function openPageList() {
   commitInline();
-  openSheet('Report Overview', (b) => {
+  openSheet('Report overview', (b) => {
     // Quick add toolbar right at top so you can see all previous photos while adding or removing
     const quickBar = el('div', { class: 'rpages-bar' },
       el('button', { type: 'button', class: 'btn primary small', 'data-act': 'ov-add', html: icon('image') + '<span>+ Add photo</span>', onclick: () => triggerPhotoPick('normal', -1, true) }),
       el('button', { type: 'button', class: 'btn small', 'data-act': 'ov-sbs', html: icon('split') + '<span>+ Side-by-side</span>', onclick: () => triggerPhotoPick('sidebyside', -1, true) }),
-      el('button', { type: 'button', class: 'btn small', 'data-act': 'ov-link', html: icon('link') + '<span>Link / Drive</span>', onclick: () => Remote.openRemoteSheet({ title: 'Add Photos from Link / Drive', accept: 'images', multiple: true, onFiles: async (fs) => { await photosChosen(fs); openPageList(); } }) }),
+      el('button', { type: 'button', class: 'btn small', 'data-act': 'ov-link', html: icon('link') + '<span>Link or Drive</span>', onclick: () => Remote.openRemoteSheet({ title: 'Add photos from a link or Google Drive', accept: 'images', multiple: true, onFiles: async (fs) => { await photosChosen(fs); openPageList(); } }) }),
       el('button', { type: 'button', class: 'btn small', 'data-act': 'ov-cam', html: icon('scan') + '<span>Camera</span>', onclick: () => { closeSheet(true); camera(); } }));
-    b.append(quickBar, el('p', { class: 'hint', text: `${S.pages.length} page${S.pages.length > 1 ? 's' : ''} — tap a page to jump, "+2nd" to compare side-by-side, or × to remove.` }));
+    b.append(quickBar, el('p', { class: 'hint', text: `${S.pages.length} page${S.pages.length > 1 ? 's' : ''} – tap a page to jump, "+2nd" to compare side-by-side, or × to remove.` }));
     const grid = el('div', { class: 'rpages' });
     S.pages.forEach((e, i) => {
       const th = el('div', { class: 'th', 'aria-hidden': 'true' });

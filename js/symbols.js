@@ -55,7 +55,7 @@ export function toggle(h = {}) {
   document.querySelectorAll('[data-act="symbols"]').forEach(b => b.setAttribute('aria-pressed', 'true'));
 }
 export function button(h) {
-  const b = el('button', { type: 'button', class: 'tg', 'data-act': 'symbols', 'aria-pressed': String(!!box), 'aria-label': 'Symbols', title: 'Symbols — GD&T, diameter, depth, math, check marks', text: '⌖ Symbols', onclick: () => toggle(h) });
+  const b = el('button', { type: 'button', class: 'tg', 'data-act': 'symbols', 'aria-pressed': String(!!box), 'aria-label': 'Symbols', title: 'Symbols – GD&T, diameter, depth, math, check marks', text: '⌖ Symbols', onclick: () => toggle(h) });
   for (const ev of ['pointerdown', 'mousedown']) b.addEventListener(ev, (e) => { h?.hold?.(); if (e.type === 'mousedown') e.preventDefault(); });
   return b;
 }
