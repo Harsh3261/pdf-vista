@@ -264,6 +264,7 @@ export const S = {
   marks: {},         // header & footer, watermark (marks.js)
   bookmarks: undefined, bmEdited: false, docInfo: null, // docinfo.js
   isir: null,        // ISIR report header (isir.js)
+  leftOut: null,     // what a Word or Excel file had that its PDF has not (said in Save)
 };
 
 // ---------- history ----------
