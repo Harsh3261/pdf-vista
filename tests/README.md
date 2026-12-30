@@ -120,3 +120,7 @@ Release: `python3 release.py X.Y.Z` stamps every code/CSS URL with the version a
 - `editscan.mjs` – Edit text on scans (photo page and image-only PDF): offer to read the page, OCR, 6 tappable lines, a tapped line names itself as scanned text with its size, size / paper / ink sampled, retyped, saved: new line real text once, old line's words gone from the text layer, other lines searchable, clean file; Undo. Desktop + phone touch.
 - `redactleak.mjs` – redacted words are nowhere in the saved file: 28 small PDFs (`files/redact/`, made by `redactleak-fixture.py`) each hide the word in one more place; ordinary pages stay text.
 - `signlater.mjs` – a signed PDF changed afterwards is called changed, also when somebody signs it again; a second signature on unchanged pages is fine.
+- `audit-save.mjs` (1.19.0) – saving, redaction, protection, Compress and PDF/A: one check or more for every fault of the save audit
+  (inherited page entries, link addresses with a bracket, lines cut at a mark's edge, balloon data, soft edges and rotation marks in
+  Compress, form letters, bookmarks, merged files, Sanitize, passwords, print colours …). It makes its own files; needs qpdf, poppler
+  and python3 with Pillow + pikepdf. Against 1.18.0 nearly every line fails. `node tests/audit-save.mjs http://localhost:8080/`.

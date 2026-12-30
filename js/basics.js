@@ -15,7 +15,7 @@ export function sizeName(w, h) {
 }
 // visible size of a page (crop and rotation applied)
 async function visibleSize(e) {
-  const m = await pageMeta(e), v = e.crop || m.view, w = v[2] - v[0], h = v[3] - v[1];
+  const m = await pageMeta(e), v = e.crop || m.view, w = (v[2] - v[0]) * (m.unit || 1), h = (v[3] - v[1]) * (m.unit || 1);
   return ((m.rotate + (e.rot || 0)) % 180) ? [h, w] : [w, h];
 }
 // scale + translate every point-pair array of the page's own annotations (form fields included) like its content
@@ -31,7 +31,7 @@ function moveAnnots(page, s, tx, ty) {
   }
 }
 // the transform that puts box [x, y, w, h] onto a W × H page: scaled to fit (or kept) and centred
-const fitBox = (box, W, H, mode) => { const s = mode === 'fit' ? Math.min(W / box.w, H / box.h) : 1; return { s, tx: (W - box.w * s) / 2 - box.x * s, ty: (H - box.h * s) / 2 - box.y * s }; };
+const fitBox = (box, W, H, mode, unit = 1) => { const s = mode === 'fit' ? Math.min(W / box.w, H / box.h) : unit; return { s, tx: (W - box.w * s) / 2 - box.x * s, ty: (H - box.h * s) / 2 - box.y * s }; };
 // target size in the page's own (unrotated) units, keeping the page's visible orientation
 function target(box, rot, W0, H0) {
   const visLand = rot % 180 ? box.h > box.w : box.w > box.h;
@@ -46,20 +46,26 @@ export async function applyPageSize(entries, W0, H0, mode) {
   for (const sid of bySrc.keys()) { const src = srcById(sid); if (src.encrypted === true) throw new Error(`“${src.name}” is protected – unlock it first (Export → Unlock), then change the page size.`); if (src.encrypted === 'unparsable') throw new Error(`“${src.name}” cannot be rewritten, so its page size cannot be changed.`); }
   checkpoint();
   for (const [sid, list] of bySrc) {
-    const src = srcById(sid), doc = await PL.PDFDocument.load(src.bytes, { updateMetadata: false }), xf = new Map();
+    const src = srcById(sid), doc = await PL.PDFDocument.load(src.bytes, { updateMetadata: false }), xf = new Map(), N = (s) => PL.PDFName.of(s), vals = [], dels = [];
     for (const e of list) {
-      if (xf.has(e.idx)) continue; // the same source page shown twice
-      const page = doc.getPage(e.idx), cb = page.getCropBox();
+      let page = doc.getPage(e.idx), idx = e.idx;
+      if (S.pages.some(q => q !== e && q.src === sid && q.idx === e.idx && !xf.has(q))) { // a page used twice: this one gets a page of its own (1.19.0: its copy was changed with it, and cut to its crop)
+        const A = (p) => (p.node.Annots()?.asArray() || []).map(r => r instanceof PL.PDFRef ? `${r.objectNumber}R${r.generationNumber || ''}` : null), was = A(page), names = new Map();
+        [page] = await doc.copyPages(doc, [e.idx]); doc.addPage(page); idx = doc.getPageCount() - 1; const now = A(page), sf = e.copy ? '~' + e.copy : ''; was.forEach((id, i) => { if (id && S.delAnnots[sid + '|' + id + sf]) dels.push(now[i] + sf); });
+        if (now.length) { (await import('./save.js?v=1.19.0')).registerCopiedFields(doc, page, sid, null, names); for (const [a, b] of names) for (const [k, v] of Object.entries(S.formValues)) { const n = k.slice(sid.length + 1); if (k.startsWith(sid + '|') && (n === a || n.startsWith(a + '.'))) vals.push([b + n.slice(a.length), v]); } }
+      }
+      const cb = page.getCropBox(), unit = page.node.lookup(N('UserUnit'))?.asNumber?.() || 1;
       const box = e.crop ? { x: e.crop[0], y: e.crop[1], w: e.crop[2] - e.crop[0], h: e.crop[3] - e.crop[1] } : { x: cb.x, y: cb.y, w: cb.width, h: cb.height };
-      const rot = ((page.getRotation().angle + (e.rot || 0)) % 360 + 360) % 360, [W, H] = target(box, rot, W0, H0), t = fitBox(box, W, H, mode);
+      const rot = ((page.getRotation().angle + (e.rot || 0)) % 360 + 360) % 360, [W, H] = target(box, rot, W0, H0), t = fitBox(box, W, H, mode, unit);
       page.scaleContent(t.s, t.s); page.translateContent(t.tx, t.ty); moveAnnots(page, t.s, t.tx, t.ty);
-      page.setMediaBox(0, 0, W, H); page.setCropBox(0, 0, W, H); page.setTrimBox(0, 0, W, H); page.setBleedBox(0, 0, W, H); page.setArtBox(0, 0, W, H);
-      xf.set(e.idx, t);
+      page.setMediaBox(0, 0, W, H); page.setCropBox(0, 0, W, H); page.setTrimBox(0, 0, W, H); page.setBleedBox(0, 0, W, H); page.setArtBox(0, 0, W, H); page.node.delete(N('UserUnit'));
+      xf.set(e, { ...t, idx });
     }
     // a new copy of the source (the old one stays for Undo); every page of it moves over, form values and deletions too
     const nsrc = await addSource(await doc.save(), src.name);
-    for (const e of S.pages.filter(p => p.src === sid)) { const t = list.includes(e) ? xf.get(e.idx) : null; if (t) { for (const o of e.objs) transformObj(o, t.s, t.tx, t.ty); e.crop = null; } e.src = nsrc.id; }
+    for (const e of S.pages.filter(p => p.src === sid)) { const t = xf.get(e); if (t) { for (const o of e.objs) transformObj(o, t.s, t.tx, t.ty); e.crop = null; e.idx = t.idx; } e.src = nsrc.id; }
     for (const bag of [S.formValues, S.delAnnots]) for (const k of Object.keys(bag)) if (k.startsWith(sid + '|')) bag[nsrc.id + k.slice(sid.length)] = bag[k];
+    for (const [n, v] of vals) S.formValues[nsrc.id + '|' + n] = v; for (const id of dels) S.delAnnots[nsrc.id + '|' + id] = true;
   }
   for (const e of blanks) {
     const v = e.crop || [0, 0, e.blank.w, e.blank.h], box = { x: v[0], y: v[1], w: v[2] - v[0], h: v[3] - v[1] };
@@ -97,12 +103,25 @@ export async function openPageSize() {
 
 // ---------------- copy text / save as .txt ----------------
 // Text of the document as it will be saved (your added text, edits and filled forms included), read back by pdf.js.
+// a line changed in the editor is written at the end of its page: read back, it goes where it stands – into its row, or under the line above it (1.19.0)
+function putBack(rows, mine) {
+  rows = rows.filter(r => r.some(i => i.str.trim())); const base = (r) => r.find(i => i.str.trim()), from = (r) => Math.min(...r.map(i => i.x)), to = (r) => Math.max(...r.map(i => i.x + i.w));
+  const own = rows.filter((r, k) => { const b = base(r); return k && mine.some(o => b.y > o.rect[1] - 1 && b.y < o.rect[3] + 1 && b.x > o.rect[0] - 3 && b.x < o.rect[2] + 3); }), rest = rows.filter(r => !own.includes(r)); if (!rest.length) return rows;
+  for (const r of own) {
+    const b = base(r), same = rest.find(q => Math.abs(base(q).y - b.y) < b.s * 0.3 && (from(q) > to(r) - 1 || to(q) < from(r) + 1 || q.length > 2));
+    if (same) { let k = same.findIndex(i => i.x > b.x); if (k < 0) k = same.length; const gap = (i) => i && !/^\s*$/.test(i.str) ? [{ ...b, str: ' ', w: 0 }] : []; same.splice(k, 0, ...gap(same[k - 1]), ...r, ...gap(same[k])); continue; }
+    let at = -1, best = Infinity; rest.forEach((q, k) => { const c = base(q), d = c.y - b.y; if (d > 0 && d <= best && from(q) < to(r) && to(q) > from(r)) { best = d; at = k; } }); rest.splice(at + 1, 0, r);
+  }
+  return rest;
+}
 export async function documentText(bytes, pages) {
+  const { withComments } = await import('./word.js?v=1.19.0');
   const pdf = await pdfjsLib.getDocument({ ...PDFJS_OPTS, data: bytes }).promise, out = [];
   try {
     for (const i of pages) {
-      const tc = await (await pdf.getPage(i + 1)).getTextContent();
-      const rows = [[]]; for (const it of tc.items) { if (it.str) rows.at(-1).push({ str: it.str, x: it.transform[4], w: it.width }); if (it.hasEOL) rows.push([]); }
+      const pg = await pdf.getPage(i + 1), tc = await withComments(await pg.getTextContent(), pg);
+      let rows = [[]]; for (const it of tc.items) { if (it.str) rows.at(-1).push({ str: it.str, x: it.transform[4], y: it.transform[5], w: it.width, s: Math.hypot(it.transform[2], it.transform[3]) || 10 }); if (it.hasEOL) rows.push([]); }
+      const mine = (S.pages[i]?.objs || []).filter(o => o.type === 'textedit' && o.rect); if (mine.length) rows = putBack(rows, mine);
       out.push(rows.map(r => (isRTL(r.map(i => i.str).join('')) ? readOrder(r) : r).map(i => i.str).join('')).join('\n').replace(/[ \t]+\n/g, '\n').trim());
     }
   } finally { pdf.destroy(); }
@@ -114,7 +133,7 @@ export async function openCopyText(build) {
   const st = { scope: S.pages.length > 1 ? 'all' : 'this', pages: [] };
   busy('Reading the text…');
   let bytes = null;
-  try { const r = await build({ skipRedactConfirm: false, compress: null }); if (!r) return; bytes = r.bytes; }
+  try { const r = await build({ skipRedactConfirm: false, compress: null, flattenForms: true }); if (!r) return; bytes = r.bytes; }
   finally { busy(null); }
   const all = await documentText(bytes, S.pages.map((_, i) => i));
   openSheet('Copy text', (b) => {

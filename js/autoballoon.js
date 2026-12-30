@@ -2,7 +2,7 @@
 // lets suggest.js say what would get a balloon, shows each find as a cut-out of the drawing beside what was read, ticked or not, and puts down the balloons
 // that stay ticked: numbered on from the last one, beside their dimension where the drawing is empty, spec filled in. One Undo takes them all away again.
 import { el, freeCanvas, isTouch, uid } from './lib.js?v=1.19.0';
-import { S, checkpoint, emit, textLines, ocrLines, balloonLook, pageMeta, pageAnnots } from './state.js?v=1.19.0';
+import { S, checkpoint, emit, textLines, ocrLines, balloonLook, pageMeta, pageAnnots, delKey } from './state.js?v=1.19.0';
 import { openSheet, closeSheet, toast } from './ui.js?v=1.19.0';
 import { icon } from './icons.js?v=1.19.0';
 import { V, redrawAll, scrollToPage } from './viewer.js?v=1.19.0';
@@ -53,7 +53,7 @@ function solve(M) {
 }
 // balloons another program left on the page as comments: a number in a circle → [{ n, sub, label, c: middle, d: size, ids }] in user space
 async function foreign(e) {
-  if (!e.src) return []; const A = (await pageAnnots(e).catch(() => [])).filter(a => a.rect && !S.delAnnots[e.src + '|' + a.id]), mid = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], out = [];
+  if (!e.src) return []; const A = (await pageAnnots(e).catch(() => [])).filter(a => a.rect && !S.delAnnots[delKey(e, a.id)]), mid = (r) => [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], out = [];
   const T = A.filter(a => a.subtype === 'FreeText').map(a => ({ a, m: /^(\d{1,3})\s*[.-]?\s*([a-z]?)$/i.exec(String(a.contentsObj?.str || a.contents || (a.textContent || []).join('') || '').trim()) })).filter(t => t.m && +t.m[1]), rings = A.filter(o => ['Circle', 'Square', 'Polygon'].includes(o.subtype) && o.rect[2] - o.rect[0] < 80);
   // (the number's own box is often longer than the circle and lies off its middle; circles stand close: each number gets the circle that suits all of them best)
   const cost = (a, o) => { const w = Math.min(o.rect[2], a.rect[2]) - Math.max(o.rect[0], a.rect[0]), h = Math.min(o.rect[3], a.rect[3]) - Math.max(o.rect[1], a.rect[1]), c = w > 0 && h > 0 ? w * h / ((o.rect[2] - o.rect[0]) * (o.rect[3] - o.rect[1])) : 0, p = mid(a.rect), q = mid(o.rect); return c < 0.3 ? 99 : 1 - c + Math.hypot(p[0] - q[0], p[1] - q[1]) / 100; };
@@ -215,7 +215,7 @@ export function openSuggest(start = V.current) {
     const takeOver = () => {
       const { size: _s, ...look } = balloonLook(), rot = turnOf(), T = st.theirs, own = S.pages.flatMap(e => e.objs.filter(o => o.balloon && !o.free)), n0 = own.some(o => T.some(f => f.n === o.n && f.sub === (o.sub || ''))) ? Math.max(...own.map(o => o.n)) : 0, bare = [];
       checkpoint(); keepTol(); S.isir = { ...S.isir, keep: true };
-      for (const f of [...T].sort((p, q) => p.n - q.n || p.sub.localeCompare(q.sub))) { const b = put(f.o, f.c, f.d, rot, look, { n: f.n + n0, ...(f.sub ? { sub: f.sub } : {}) }); if (!f.o) bare.push(b); for (const id of f.ids) S.delAnnots[st.e.src + '|' + id] = true; }
+      for (const f of [...T].sort((p, q) => p.n - q.n || p.sub.localeCompare(q.sub))) { const b = put(f.o, f.c, f.d, rot, look, { n: f.n + n0, ...(f.sub ? { sub: f.sub } : {}) }); if (!f.o) bare.push(b); for (const id of f.ids) S.delAnnots[delKey(st.e, id)] = true; }
       st.had += T.filter(f => f.o).length; st.list = st.list.filter(o => !o.f); st.theirs = []; S.dirty = true; emit('annots', st.e.key); emit('objs', st.e.key); redrawAll(); paint();
       toast(`${T.length} balloons taken over${bare.length ? `; ${bare.length} of them stand beside nothing that was read: tap them to fill them in` : ', each with what stands beside it'}. Check them in the ISIR table.`);
     };

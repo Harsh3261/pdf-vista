@@ -3,7 +3,9 @@ import * as Measure from './measure.js?v=1.19.0';
 import * as Flow from './flow.js?v=1.19.0';
 import { safeName, $, $$, el, readFile, loadImage, uid, debounce, frame, rectFromAnchor, baseName, fmtBytes, isTouch, isIOS, edgeFor } from './lib.js?v=1.19.0';
 import { S, addSource, replaceSourceBytes, newEntry, onChange, emit, checkpoint, undo, redo, canUndo, canRedo, clearHistory, pageMeta, effRot, effView, FAMILIES, fontOptions, srcById, resetCaches, textBoxSize, balloonNext, subLetter } from './state.js?v=1.19.0';
-import { V, initViewer, syncPages, setZoom, scrollToPage, redraw, redrawAll, rerender, rebuildLayers, viewFor, layoutAll } from './viewer.js?v=1.19.0';
+import { V, initViewer, syncPages, setZoom, scrollToPage, redraw, redrawAll, rerender, rebuildLayers, viewFor, layoutAll, boxOn, showValues } from './viewer.js?v=1.19.0';
+import * as Calc from './formcalc.js?v=1.19.0';
+import * as Marks from './marks.js?v=1.19.0';
 import { attachPage, DRAW_TOOLS, P, saveProps, propKey, H, select, selectAllOnPage, deleteSelected, alignSelected, duplicateSelected, copySelected, pasteSelected, hasClipboard, reorderSelected, findObj, placeAt, cancelDrag, addObj } from './tools.js?v=1.19.0';
 import { fitText, TYPE_LABEL, reflowPage } from './objects.js?v=1.19.0';
 import { icon } from './icons.js?v=1.19.0';
@@ -211,16 +213,18 @@ function init() {
     // Photo Report: moving to another page drops a selection left on the previous one (and its toolbar)
     if (S.report && V.selected && V.selPage !== S.pages[V.current]?.key && !Panels.richEditing()) select(null, null);
   };
-  V.hooks.fieldFocus = (inp) => { editingField = null; keepVisible(inp); };
-  V.hooks.fieldInput = (key, v) => { if (editingField !== key) { checkpoint(); editingField = key; } S.formValues[key] = v; markDirty(); };
-  V.hooks.fieldBlur = (pv) => { editingField = null; rerenderSrc(pv.entry.src); };
+  V.hooks.fieldFocus = (inp, key) => { editingField = null; const src = srcById(key.split('|')[0]); if (src) Calc.formOf(src); keepVisible(inp); };
+  // what follows from a value (1.19.0): the form's own totals, the same field elsewhere, and a word where the form does more than can be done here
+  const told = new WeakSet(), follow = (key, typing) => { const [sid] = key.split('|'), src = srcById(sid); Calc.follow(sid, typing && key.slice(sid.length + 1)).then(async (did) => { if (src !== srcById(sid)) return; showValues(sid); if (did.length && !typing) rerenderSrc(sid); const hand = typing || told.has(src) ? [] : Calc.byHand(await Calc.formOf(src)); if (hand.length) { told.add(src); toast(Calc.handNote(hand), true); } }); };
+  V.hooks.fieldInput = (key, v) => { if (editingField !== key) { checkpoint(); editingField = key; } S.formValues[key] = v; markDirty(); follow(key, true); };
+  V.hooks.fieldBlur = (pv, key) => { const was = editingField; editingField = null; rerenderSrc(pv.entry.src); if (was) follow(key); };
   V.hooks.fieldToggle = (pv, a, key) => {
     checkpoint();
-    if (a.checkBox) { const cur = key in S.formValues ? S.formValues[key] : (!!a.fieldValue && a.fieldValue !== 'Off' && a.fieldValue === a.exportValue); S.formValues[key] = !cur; }
+    if (a.checkBox) S.formValues[key] = boxOn(a, key) ? 'Off' : a.exportValue; // (its own value, 1.19.0: boxes of one name can stand for different answers)
     else { const cur = key in S.formValues ? S.formValues[key] : a.fieldValue; S.formValues[key] = (cur === a.buttonValue && !a.noToggleToOff) ? 'Off' : a.buttonValue; }
-    markDirty(); rerenderSrc(pv.entry.src);
+    markDirty(); rerenderSrc(pv.entry.src); follow(key);
   };
-  V.hooks.fieldChoice = (pv, key, v) => { checkpoint(); S.formValues[key] = v; markDirty(); rerenderSrc(pv.entry.src); };
+  V.hooks.fieldChoice = (pv, key, v) => { checkpoint(); S.formValues[key] = v; markDirty(); rerenderSrc(pv.entry.src); follow(key); };
   V.hooks.sigField = (pv, rect) => Panels.signInto(pv, rect);
   V.hooks.editLine = (pv, L) => Panels.editLine(pv, L);
   V.hooks.findBoxes = (pv) => { Panels.findBoxes(pv).catch(() => { }); };
@@ -415,7 +419,7 @@ async function checkUpdate() {
   } catch { /* offline: keep running the cached release */ }
 }
 
-function rerenderSrc(src) { for (const pv of V.views.values()) if (pv.entry.src === src && pv.visible) pv.render(true); }
+function rerenderSrc(src) { for (const pv of V.views.values()) if (pv.entry.src === src) { if (pv.visible) pv.render(true); else pv.renderedKey = ''; } } // (one drawn ahead is drawn anew when it comes on screen, 1.19.0)
 function markDirty() { S.dirty = true; updateChrome(); }
 
 async function onModelChange(kind, key) {
@@ -1066,7 +1070,7 @@ function textControls(add, o, set) {
 // page kept the focus) → the same offer, closed again if the window does come.
 const PLAIN_KEY = 'pdfvista.plainOpen';
 let fsPickerOff = (() => { try { return localStorage.getItem(PLAIN_KEY) === '1'; } catch { return false; } })();
-const OPEN_TYPES = [{ description: 'PDF, Word, Excel or CSV', accept: { 'application/pdf': ['.pdf'], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx', '.xlsm'], 'text/csv': ['.csv'] } }];
+const OPEN_TYPES = [{ description: 'PDF, Word, Excel or CSV', accept: { 'application/pdf': ['.pdf'], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx', '.docm', '.dotx'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx', '.xlsm', '.xltx'], 'text/csv': ['.csv'] } }];
 function offerPlainOpen(why) {
   return modal('Choose a file', `${why} Use the browser's own file chooser instead – from now on Open goes to it straight away.`, [
     { label: 'Cancel', value: null, act: 'open-plain-cancel' },
@@ -1123,7 +1127,7 @@ function startDoc(name, keepSheet) { // (Batch opens its files one after another
   for (const e of S.pages) { if (e.look?.src) oldAssets.add(e.look.src); if (e.look?.frame) oldAssets.add(e.look.frame.id); }
   for (const id of oldAssets) { const a = S.assets.get(id); if (a?.url?.startsWith('blob:')) URL.revokeObjectURL(a.url); S.assets.delete(id); }
   docNo++; Flow.forget(); Recover.begin();
-  S.sources = []; S.pages = []; S.formValues = {}; S.delAnnots = {}; S.marks = {}; S.bookmarks = undefined; S.bmEdited = false; S.docInfo = null; S.isir = null; S.fileName = name; S.fileHandle = null; S.dirty = false; S.report = false;
+  S.sources = []; S.pages = []; S.formValues = {}; S.delAnnots = {}; S.marks = {}; S.bookmarks = undefined; S.bmEdited = false; S.docInfo = null; S.leftOut = null; S.isir = null; S.fileName = name; S.fileHandle = null; S.dirty = false; S.report = false;
   Report.leaveReportMode();
   resetCaches(); clearHistory(); select(null, null);
   V.hits = []; V.fit = 'width'; V.current = 0; V.lastW = V.scroller.clientWidth;
@@ -1133,7 +1137,7 @@ let mergeFiles = [];
 function openMerge() {
   openSheet('Merge PDFs', (b) => {
     b.append(el('p', { class: 'hint', text: 'Add two or more PDFs (or images, Word, Excel), put them in order, then merge them into one PDF.' }));
-    const pick = el('input', { type: 'file', multiple: true, hidden: true, accept: 'application/pdf,.pdf,image/*,.docx,.xlsx,.csv', 'data-merge': 'input' });
+    const pick = el('input', { type: 'file', multiple: true, hidden: true, accept: 'application/pdf,.pdf,image/*,.docx,.docm,.dotx,.xlsx,.xlsm,.xltx,.csv', 'data-merge': 'input' });
     const count = el('span', { class: 'merge-count' });
     const list = el('ul', { class: 'batch-files', 'data-merge': 'files' });
     const clearBtn = el('button', { type: 'button', class: 'btn', text: 'Clear', hidden: true, onclick: () => { mergeFiles = []; draw(); } });
@@ -1186,7 +1190,7 @@ async function excelStart() {
   else if (w === 'toexcel') { if (S.pages.length) Panels.exportExcel(); else { pendingIntent = 'excel'; openPicker(); } }
 }
 // a spreadsheet (.xlsx / .csv) → its PDF, laid out here (then opened like any PDF)
-const isSheetFile = (f) => /\.(xlsx|xlsm|csv|xls)$/i.test(f.name) || /spreadsheetml|text\/csv/.test(f.type);
+const isSheetFile = (f) => /\.(xlsx|xlsm|xltx|xltm|csv|xls)$/i.test(f.name) || /spreadsheetml|text\/csv/.test(f.type);
 async function excelToPdfFiles(files) {
   const out = [];
   for (const f of files) {
@@ -1195,11 +1199,11 @@ async function excelToPdfFiles(files) {
     busy(`Making a PDF from “${f.name}”…`);
     try {
       const X = await import('./xlpdf.js?v=1.19.0');
-      const base = f.name.replace(/\.(xlsx|xlsm|csv)$/i, '');
+      const base = f.name.replace(/\.(xlsx|xlsm|xltx|xltm|csv)$/i, '');
       let r;
-      if (/\.csv$/i.test(f.name) || /text\/csv/.test(f.type)) { const { readCsv } = await import('./xlsx.js?v=1.19.0'); r = await X.xlsxToPdf(null, { name: base, csv: readCsv(new TextDecoder().decode(await readFile(f)), { raw: true }), onProgress: (m) => busy(m) }); }
+      if (/\.csv$/i.test(f.name) || /text\/csv/.test(f.type)) { const { readCsv, csvText } = await import('./xlsx.js?v=1.19.0'); r = await X.xlsxToPdf(null, { name: base, csv: readCsv(csvText(await readFile(f)), { raw: true }), onProgress: (m) => busy(m) }); }
       else r = await X.xlsxToPdf(await readFile(f), { name: base, onProgress: (m) => busy(m) });
-      out.push(new File([r.bytes], base + '.pdf', { type: 'application/pdf' }));
+      out.push(Object.assign(new File([r.bytes], base + '.pdf', { type: 'application/pdf' }), { leftOut: r.warnings }));
       const sh = r.sheets.filter(x => x.pages);
       const how = sh.map(x => `“${x.name}” ${x.pages} page${x.pages > 1 ? 's' : ''}${x.landscape ? ', landscape' : ''}${x.scale < 100 ? `, fitted at ${x.scale}%` : ''}${x.bands > 1 ? `, ${x.bands} pages wide` : ''}${x.widened ? `, ${x.widened} column${x.widened > 1 ? 's' : ''} widened to fit` : ''}${x.grid ? ', gridlines added (the sheet has no borders)' : ''}`).join('; ');
       const empty = r.sheets.filter(x => x.empty).map(x => `“${x.name}”`);
@@ -1210,16 +1214,17 @@ async function excelToPdfFiles(files) {
   return out;
 }
 // a Word file → its PDF, laid out here (then opened like any PDF)
+const isWordFile = (f) => /\.do[ct][xm]$/i.test(f.name);
 async function wordToPdfFiles(files) {
   const out = [];
   for (const f of files) {
     if (/\.doc$/i.test(f.name)) { toast(`“${f.name}” is an old Word file (.doc). Save it as .docx in Word first.`, true); continue; }
-    if (!/\.docx$/i.test(f.name) && f.type !== 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') { out.push(f); continue; }
+    if (!isWordFile(f) && f.type !== 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') { out.push(f); continue; }
     busy(`Making a PDF from “${f.name}”…`);
     try {
       const W = await import('./word.js?v=1.19.0');
       const r = await W.docxToPdf(await readFile(f), { onProgress: (m) => busy(m) });
-      out.push(new File([r.bytes], f.name.replace(/\.docx$/i, '') + '.pdf', { type: 'application/pdf' }));
+      out.push(Object.assign(new File([r.bytes], f.name.replace(/\.do[ct][xm]$/i, '') + '.pdf', { type: 'application/pdf' }), { leftOut: r.warnings }));
       setTimeout(() => toast(`“${f.name}” → ${r.pages} page${r.pages > 1 ? 's' : ''} of PDF.${r.warnings.length ? ' ' + r.warnings.join(' ') : ''} Check it, then Save.`, !!r.warnings.length), 400);
     } catch (e) { console.error(e); toast(`“${f.name}” could not be read: ${e.message || e}`, true); }
     finally { busy(null); }
@@ -1229,21 +1234,21 @@ async function wordToPdfFiles(files) {
 let restoring = null; // the work of a reloaded page still coming back: a file opened meanwhile waits for it (they ran into each other: one document made of both)
 export async function openFiles(files, handle) {
   if (restoring) await restoring;
-  if (files.some(f => /\.docx?$/i.test(f.name))) { files = await wordToPdfFiles(files); handle = null; if (!files.length) return; }
+  if (files.some(f => isWordFile(f) || /\.doc$/i.test(f.name))) { files = await wordToPdfFiles(files); handle = null; if (!files.length) return; }
   if (files.some(isSheetFile)) { files = await excelToPdfFiles(files); handle = null; if (!files.length) return; }
   const pdfs = files.filter(f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name));
   const imgs = files.filter(f => f.type.startsWith('image/'));
-  if (!pdfs.length && !imgs.length) { toast('Those files are not PDFs or images.', true); return; }
+  if (!pdfs.length && !imgs.length) { toast(files.some(f => /\.(rtf|odt|ods|pptx?|odp|pages|numbers)$/i.test(f.name)) ? 'This kind of file cannot be opened here. Save it as PDF, .docx or .xlsx first.' : 'Only PDF, Word (.docx), Excel (.xlsx, .csv) and picture files can be opened here.', true); return; }
   if (S.pages.length) {
     const choice = await modal('Open files', `Add ${files.length === 1 ? '“' + files[0].name + '”' : files.length + ' files'} to the current document, or open ${files.length === 1 ? 'it' : 'them'} as a new document?`, [{ label: 'Cancel', value: null }, { label: 'Add to this one', value: 'append' }, { label: 'Open as new', value: 'new', primary: true }]);
     if (!choice) return;
-    if (choice === 'append') return insertFiles(files, S.pages.length);
+    if (choice === 'append') { S.leftOut = [...(S.leftOut || []), ...files.flatMap(f => f.leftOut || [])]; return insertFiles(files, S.pages.length); }
     if (S.dirty) { const ok = await modal('Unsaved changes', 'Discard the changes to the current document?', [{ label: 'Keep editing', value: false }, { label: 'Discard', value: true, danger: true }]); if (!ok) return; }
   }
   startDoc(pdfs[0]?.name || 'Images.pdf');
   S.fileHandle = pdfs.length === 1 && !imgs.length ? handle || null : null;
   const chosen = !!pendingIntent; // (a tile's job – Edit, Fill & Sign, Comment, Redact, Balloon – starts on the opened file, 1.7.1: it was put back to View)
-  const tab0 = curTab, tool0 = V.tool, no = docNo; await insertFiles(files, 0, true); if (no !== docNo) return;
+  const tab0 = curTab, tool0 = V.tool, no = docNo; await insertFiles(files, 0, true); if (no !== docNo) return; S.leftOut = files.flatMap(f => f.leftOut || []);
   // (Edit picked in the moment the pages appeared, 1.14.1: kept – it was put back to View, and taps on the page did nothing)
   const picked = curTab !== tab0 || V.tool !== tool0;
   if (!chosen && !picked && curTab !== 'view') setTab('view', true);
@@ -1275,23 +1280,25 @@ async function repairForSaving(src, name) {
 }
 export async function insertFiles(files, at, fresh) {
   busy('Opening…'); opening++;
-  let added = 0; const no = docNo, gone = () => no !== docNo;
+  let added = 0; const no = docNo, gone = () => no !== docNo, missed = []; let pics = 0;
   const drop = (src) => { const i = S.sources.indexOf(src); if (i >= 0) S.sources.splice(i, 1); src.pdf.destroy?.(); };
   try {
     const entries = [];
     for (const f of files) {
-      if (f.type.startsWith('image/')) continue;
+      if (f.type.startsWith('image/')) { busy('Adding images…'); const e = await imageEntry(f); if (gone()) return; if (e) { entries.push(e); pics++; } continue; } // (at its place in the list, 1.19.0: pictures all went to the end)
       try {
-        const bytes = await readFile(f); if (gone()) return;
+        const bytes = await readFile(f), again = fresh && files.length === 1 ? await Marks.takeOut(bytes) : null; if (gone()) return;
         let src;
-        try { src = await addSource(bytes, f.name, askPassword); }
+        try { src = await addSource(again?.bytes || bytes, f.name, askPassword); }
         catch (e) {
           if (e?.name === 'PasswordException' || /password|destroy/i.test(e?.message || '')) throw e;
           if (gone()) return;
           src = await openRepaired(bytes, f.name, e); // damaged: rebuilt here, then opened
         }
+        if (!src.count) { drop(src); throw new Error('it has no pages'); }
         if (gone()) { drop(src); return; }
         src.checked.then(() => { if (src.encrypted === 'unparsable') repairForSaving(src, f.name); }); // opens, but could not be written back (checked after the pages show, 2.46.3)
+        if (again && !src.repaired) { S.marks = again.marks; const what = [['hf', 'header and footer'], ['wm', 'watermark'], ['ctrl', 'document control line']].filter(([k]) => again.marks[k]).map(x => x[1]); setTimeout(() => toast(`The ${what.length > 1 ? what.slice(0, -1).join(', ') + ' and ' + what[what.length - 1] : what[0]} of this file can still be changed or removed – Pages.`), 700); }
         const mine = []; for (let i = 0; i < src.count; i++) mine.push(newEntry(src.id, i));
         entries.push(...mine);
         // saved here before with ISIR balloons? they come back as live balloons
@@ -1312,21 +1319,20 @@ export async function insertFiles(files, at, fresh) {
       } catch (e) {
         if (gone()) return;
         console.warn(e);
-        busy(null); toast(e?.name === 'PasswordException' || /password|destroy/i.test(e?.message || '') ? `“${f.name}” was not opened: it needs its password.` : `“${f.name}” could not be opened: ${e.message || 'not a valid PDF'}`, true);
+        missed.push(e?.name === 'PasswordException' || /password|destroy/i.test(e?.message || '') ? `“${f.name}” was not opened: it needs its password.` : `“${f.name}” could not be opened: ${e.message || 'not a valid PDF'}`);
+        busy(null); toast(missed[missed.length - 1], true);
       }
     }
     if (entries.length) {
       if (!fresh) checkpoint();
       S.pages.splice(at, 0, ...entries); added += entries.length;
     }
-    const imgs = files.filter(f => f.type.startsWith('image/'));
-    if (imgs.length) { busy(null); await imagesAsPages(imgs, at + entries.length, fresh && !entries.length); if (gone()) return; }
     if (!S.pages.length) { showEmpty(true); return; }
     if (fresh) { V.scroller.scrollTop = 0; V.scroller.scrollLeft = 0; }
     showEmpty(false);
     for (const pv of V.views.values()) pv.el.classList.toggle('drawing', DRAW_TOOLS.has(V.tool));
     await syncPages(); if (gone()) return;
-    if (fresh) { if (V.scroller.scrollTop < 40) V.scroller.scrollTop = 0; applyIntent(); }
+    if (fresh) { if (V.scroller.scrollTop < 40) V.scroller.scrollTop = 0; if (pics) { emit('pages'); toast(`${pics} image page${pics > 1 ? 's' : ''} added.`); } applyIntent(); }
     else if (added) {
       // where they went (2.47.1): after the page in view – said, and shown, so a merge is not a hunt through the pages
       emit('pages');
@@ -1334,6 +1340,7 @@ export async function insertFiles(files, at, fresh) {
       toast(`${added} page${added > 1 ? 's' : ''} added ${where} (page${added > 1 ? `s ${at + 1}–${at + added}` : ' ' + (at + 1)}). To move them: Pages → Organize.`);
       setTimeout(() => { try { scrollToPage(at); } catch { } }, 60);
     }
+    if (missed.length && files.length > 1) toast(missed.join(' '), true); // (last, or the next message covers it: a merged file that lacks one was easy to miss, 1.19.0)
   } catch (e) { if (!gone()) throw e; // (closed while its pages were being laid out)
   } finally { opening--; if (!gone() || !opening) busy(null); updateChrome(); } // (another file being opened meanwhile keeps its message)
 }
@@ -1365,18 +1372,17 @@ export async function fileToAsset(file, maxDim = 3000, { thumb = 0 } = {}) {
     return a;
   } finally { URL.revokeObjectURL(url); }
 }
+async function imageEntry(f) {
+  try {
+    const a = await fileToAsset(f), k = 792 / Math.max(a.w, a.h), w = Math.round(a.w * k), h = Math.round(a.h * k);
+    return { key: uid('p'), src: null, idx: 0, rot: 0, crop: null, blank: { w, h }, objs: [{ id: uid(), type: 'image', asset: a.id, rot: 0, rect: [0, 0, w, h], base: true }] };
+  } catch { toast(`“${f.name}” could not be read as an image.`, true); return null; }
+}
 export async function imagesAsPages(files, at, fresh) {
   busy('Adding images…'); const no = docNo;
   try {
     const entries = [];
-    for (const f of files) {
-      try {
-        const a = await fileToAsset(f);
-        const k = 792 / Math.max(a.w, a.h); const w = Math.round(a.w * k), h = Math.round(a.h * k);
-        const e = { key: uid('p'), src: null, idx: 0, rot: 0, crop: null, blank: { w, h }, objs: [{ id: uid(), type: 'image', asset: a.id, rot: 0, rect: [0, 0, w, h], base: true }] };
-        entries.push(e);
-      } catch (e) { toast(`“${f.name}” could not be read as an image.`, true); }
-    }
+    for (const f of files) { const e = await imageEntry(f); if (e) entries.push(e); }
     if (!entries.length || no !== docNo) return; // (closed meanwhile)
     if (!fresh && S.pages.length) checkpoint();
     S.pages.splice(at, 0, ...entries);
