@@ -1,4 +1,4 @@
-@import url('fonts.css?v=1.18.0');
+@import url('fonts.css?v=1.19.0');
 :root {
   /* PDF Vista — a view at dusk (1.9.0): petrol teal for the ground, burnished copper for what you act on. (Every text ≥ 4.5:1) */
   --bg: #071619; --panel: #0c2024; --raised: #132c31; --raised2: #1c3b41; --line: #1a373d; --line2: #376067;
@@ -1115,3 +1115,41 @@ body.inl-docked .pb-rest { max-height: 156px; }
   #propbar .tg, #propbar .btn.small { min-height: 40px; }
 }
 @media (max-width: 374px) { #propbar.pbar .pb-row .sw { width: 25px; height: 25px; } #propbar.pbar .pb-row { gap: 2px; } #propbar.pbar .pb-row .num { flex-basis: 36px; width: 36px; font-size: 13px; } #propbar.pbar .pb-row > .tg { min-width: 26px; } #propbar.pbar .pb-row .grp { gap: 4px; } }
+
+/* ---------- 1.19.0: filters that show your own page, one bar of progress, buttons that stay in reach ---------- */
+.look-tile { flex: none; width: clamp(74px, 20vw, 80px); padding: 0; border: 0; background: none; color: var(--muted); display: flex; flex-direction: column; gap: 6px; align-items: stretch; font-size: 12px; line-height: 1.2; text-align: center; min-height: 44px; border-radius: 6px; }
+.look-tile > span { display: block; padding-bottom: 2px; transition: color .15s; }
+.look-pic { width: 100%; height: auto; aspect-ratio: 74 / 95; border-radius: 4px; background: var(--raised2); box-shadow: inset 0 0 0 1px var(--line2); opacity: .55; transition: opacity .25s, box-shadow .15s, transform .15s; }
+.look-pic.in { opacity: 1; box-shadow: 0 0 0 1px var(--line2), 0 3px 10px rgba(0, 0, 0, .35); }
+.look-tile[aria-pressed="true"] { color: var(--accent); font-weight: 600; }
+.look-tile[aria-pressed="true"] .look-pic { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent), 0 5px 14px rgba(0, 0, 0, .4); }
+.look-tile:active .look-pic { transform: scale(.97); }
+@media (hover: hover) { .look-tile:hover { color: var(--text); } }
+.look-modes { scroll-padding-inline: 18px; gap: 12px !important; padding: 6px 4px 8px !important; }
+.look-modes > button:first-child, .look-modes > button:last-child { margin: 0; }
+#sheet .look-modes { flex-wrap: nowrap; margin: 6px -16px 2px; padding: 6px 18px 8px !important; }
+#sheet .look-modes.more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+#sheet .look-modes.more-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px); mask-image: linear-gradient(90deg, transparent, #000 40px); }
+#sheet .look-modes.more-l.more-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+.cam-review .look-tile { width: clamp(66px, 17vw, 72px); color: #c3d3d3; font-size: 12px; } .cam-review .look-tile[aria-pressed="true"] { color: #f3965c; }
+.cam-review .look-tile[aria-pressed="true"] .look-pic { box-shadow: 0 0 0 2px #000, 0 0 0 4px #f3965c; } .cam-review .look-pic { aspect-ratio: 1; object-fit: cover; object-position: top; }
+@media (min-width: 900px) { #sheet .look-modes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible; margin: 6px 0 2px; padding: 6px 4px 8px !important; -webkit-mask-image: none !important; mask-image: none !important; } #sheet .look-tile { width: auto; } }
+.look-tools { justify-content: flex-start; }
+#sheet .scan-prev { max-height: clamp(180px, calc(100vh - 530px), 46vh); max-height: clamp(180px, calc(100dvh - 530px), 46dvh); }
+@media (min-width: 900px) { #sheet .scan-prev { max-height: clamp(220px, calc(100vh - 510px), 46vh); } }
+#sheet[data-kind="scan"] .scan-kinds, #sheet[data-kind="scan"] .look-tools { justify-content: flex-start; }
+.save-actions.stick { position: sticky; bottom: calc(-16px - var(--safe-b)); z-index: 3; margin: 12px -16px calc(-16px - var(--safe-b)); padding: 12px 16px calc(16px + var(--safe-b)); background: linear-gradient(180deg, transparent, var(--panel) 14px); }
+.save-actions.two { flex-direction: row; } .save-actions.two .btn { width: auto; } .save-actions.two .btn.primary { flex: 1; }
+.busy-text { min-width: 0; } #busyMsg { font-variant-numeric: tabular-nums; }
+#busyBar { width: 190px; max-width: 48vw; height: 3px; border-radius: 2px; margin-top: 9px; overflow: hidden; background: var(--line2); } #busyBar span { display: block; height: 100%; border-radius: 2px; background: var(--accent); transform-origin: 0 50%; transition: transform .25s ease-out; }
+#busyBar[hidden] { display: none; }
+.busy-card { flex-wrap: wrap; max-width: calc(100vw - 40px); } .busy-card #busyStop { margin: 0 0 0 4px; }
+.pcard { content-visibility: auto; contain-intrinsic-size: 110px 146px; border-radius: 6px; } .pcard .pbtns button:disabled { opacity: .3; }
+.pgrid { gap: 10px; } .photo-order { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 6px; }
+#sheet[data-kind="photos"] { max-height: calc(100% - var(--kb) - 8px); }
+.photo-opts .col { margin: 6px 0; }
+.photo-more { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 8px 0 4px; } .photo-more summary { display: flex; align-items: center; min-height: 44px; font-size: 14px; cursor: pointer; list-style: none; color: var(--text); } .photo-more summary::-webkit-details-marker { display: none; }
+.photo-more summary::after { content: ''; width: 7px; height: 7px; margin-left: auto; margin-right: 4px; border-right: 2px solid var(--accent); border-bottom: 2px solid var(--accent); transform: rotate(45deg); transition: transform .18s; } .photo-more[open] summary::after { transform: rotate(-135deg); } .photo-more[open] { padding-bottom: 10px; }
+@media (prefers-reduced-motion: reduce) { .look-pic, .look-tile > span, #busyBar span { transition: none; } }
+/* the number and the buttons lie on a dark strip over the photo in either look: always light (they were dark on dark in the light one) */
+.pcard .pnum2, .pcard .pbtns .ib { color: #f2f7f6; } .pcard .pbtns .ib:hover:not(:disabled) { color: #fff; background: rgba(255, 255, 255, .14); }

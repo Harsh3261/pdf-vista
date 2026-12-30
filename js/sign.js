@@ -3,18 +3,18 @@
 // valid; the signature covers the whole file. Checking reads every signature in a PDF: who signed, when, whether
 // the signed bytes are unchanged and the signature is mathematically valid, and whether anything was added after.
 // Trust (is the signer's certificate issued by an authority you trust?) is not checked here – said so plainly.
-import { findBytes, PL, el, pdfjsLib, PDFJS_OPTS } from './lib.js?v=1.18.0';
-import { openSheet, closeSheet, toast, deliverFile, busy, seg, modal } from './ui.js?v=1.18.0';
-import { S } from './state.js?v=1.18.0';
-import { V } from './viewer.js?v=1.18.0';
-import { icon } from './icons.js?v=1.18.0';
+import { findBytes, PL, el, pdfjsLib, PDFJS_OPTS } from './lib.js?v=1.19.0';
+import { openSheet, closeSheet, toast, deliverFile, busy, seg, modal } from './ui.js?v=1.19.0';
+import { S } from './state.js?v=1.19.0';
+import { V } from './viewer.js?v=1.19.0';
+import { icon } from './icons.js?v=1.19.0';
 
 let forgeP = null;
 export function loadForge() {
   return forgeP ??= new Promise((res, rej) => {
     if (window.forge?.pkcs7) return res(window.forge);
     const s = document.createElement('script');
-    s.src = new URL('../vendor/forge/forge.min.js?v=1.18.0', import.meta.url).href;
+    s.src = new URL('../vendor/forge/forge.min.js?v=1.19.0', import.meta.url).href;
     s.onload = () => window.forge ? res(window.forge) : rej(new Error('the signing tool did not start'));
     s.onerror = () => { forgeP = null; rej(new Error('the signing tool could not be loaded')); };
     document.head.append(s);
@@ -194,7 +194,7 @@ export async function checkSignatures(bytes) {
       const brA = v.lookup(N.of('ByteRange')); const br = brA instanceof PDFArray ? brA.asArray().map(x => x.asNumber()) : [];
       const c = v.lookup(N.of('Contents')); const cbytes = c instanceof PDFHexString ? c.asBytes() : c instanceof PDFString ? c.asBytes() : null;
       if (br.length !== 4 || !cbytes) { r.notes.push('the signature has no byte range or value'); out.push(r); continue; }
-      // (1.18.0) the signed bytes must be the whole file but for the signature's own value: from the first byte, with a gap that holds that value and
+      // (3.11.0) the signed bytes must be the whole file but for the signature's own value: from the first byte, with a gap that holds that value and
       // nothing else. After them only blank bytes may follow – anything more was added after signing, and can change every page.
       const end = br[2] + br[3], gap = bin(B.subarray(br[1], br[2])), hexOf = forge.util.bytesToHex(bin(cbytes));
       r.partial = br[0] !== 0 || br[2] < br[1] || end > B.length || !/^<[0-9a-fA-F\s]*>$/.test(gap) || gap.replace(/[<>\s]/g, '').toLowerCase() !== hexOf;
@@ -237,7 +237,7 @@ export async function checkSignatures(bytes) {
   for (const r of out) if (r.later && r.intact && r.valid && !r.partial) r.same = await samePages(B.slice(0, r.end), B);
   return out;
 }
-// (1.18.0) do the pages look the same as when they were signed? Both are drawn by the engine that shows them here, comments and fields too; only the
+// (3.11.0) do the pages look the same as when they were signed? Both are drawn by the engine that shows them here, comments and fields too; only the
 // place of a signature field added since may differ. Unsure (cannot be read, very long) counts as no.
 async function samePages(was, now) {
   const docs = []; let c1 = null, c2 = null;

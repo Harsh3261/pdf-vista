@@ -6,7 +6,7 @@
 // matter when the next text kept in the same text object is placed from the line start again (Td, TD, T*, Tm, ', ");
 // when it is not (the next words run on from the removed ones), the operator is kept, and the cover hides it as before.
 // Text inside form XObjects is left alone (covered). Any surprise: the page is left exactly as it was.
-import { PL } from './lib.js?v=1.18.0';
+import { PL } from './lib.js?v=1.19.0';
 
 const WS = new Set([0, 9, 10, 12, 13, 32]), DELIM = new Set([...'()<>[]{}/%'].map(c => c.charCodeAt(0)));
 // operators with their operand starts and their end, over a latin-1 string of the content
@@ -435,7 +435,7 @@ export function redactPage(doc, page, rects) {
   const hex = (codes, two) => '<' + codes.map(c => c.toString(16).padStart(two ? 4 : 2, '0')).join('') + '>';
   let ctm = [1, 0, 0, 1, 0, 0], tm = null, tlm = null, TL = 0, Tc = 0, Tw = 0, Th = 1, rise = 0, font = null, fs = 0;
   const st = [], edits = []; let cut = 0, gone = 0, clipped = 0;
-  // (1.18.0) marked parts of the page (BDC … EMC): one with something cut out of it loses its hidden words (ActualText, Alt), only its number stays
+  // (3.11.0) marked parts of the page (BDC … EMC): one with something cut out of it loses its hidden words (ActualText, Alt), only its number stays
   const res0 = look(page.node.get(N('Resources'))), group = (k) => { const d = res0 instanceof PDFDict ? look(res0.get(N(k))) : null; return d instanceof PDFDict ? d : null; };
   const props = group('Properties'), states = group('ExtGState'), fontsD = group('Font'), nameOf = (x) => (x?.name || '').replace(/#([0-9a-fA-F]{2})/g, (_, h) => String.fromCharCode(parseInt(h, 16)));
   const open = [], touch = () => { for (const m of open) m.hit = true; }, SAID = /\/(ActualText|Alt|E|Contents|T)\b/;
@@ -550,7 +550,7 @@ export function redactPage(doc, page, rects) {
         // file – the safe side is to take a neighbour too); a hair's breadth trimmed so a box drawn exactly to a word's
         // edge does not take the space-less letter next to it
         const inset = Math.min(w * Th * 0.04, 0.25), b = boxOf(M, [x + inset, -0.2 * fs, x + Math.max(inset * 2, w * Th) - inset, 0.85 * fs]);
-        if (hits(b)) { // (a space too, and a letter without a width: in some fonts code 32 is a letter, 1.18.0)
+        if (hits(b)) { // (a space too, and a letter without a width: in some fonts code 32 is a letter, 3.11.0)
           if (kept.length) { out.push({ codes: kept }); kept = []; }
           out.push(-adv * 1000 / (fs * Th || 1)); any = true; if (code !== 32 || F.two) cut++;
         } else kept.push(code);
