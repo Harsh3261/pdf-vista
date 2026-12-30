@@ -22,7 +22,7 @@ async function run(mobile, summary, out) {
   const box = '#sheet textarea[aria-label="Description (optional)"]';
   const order = await p.evaluate(() => { const t = document.querySelector('#sheet input[aria-label="Report title"]'), s = document.querySelector('#sheet textarea[aria-label="Description (optional)"]'); return !!(t && s && (t.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING)); });
   const label = await p.evaluate(() => [...document.querySelectorAll('#sheet label')].map(l => l.textContent).join(' | '));
-  ok(order && await p.isVisible(box) && /Description — optional/.test(label), `${tag} start screen: summary box under the title field (${label})`);
+  ok(order && await p.isVisible(box) && /Description – optional/.test(label), `${tag} start screen: summary box under the title field (${label})`);
   if (mobile) ok(await p.$eval(box, el => parseFloat(getComputedStyle(el).fontSize)) >= 16, `${tag} summary box types at 16px (no iPhone zoom-in)`);
   await p.fill('#sheet input[aria-label="Report title"]', 'Summary test report');
   if (summary) { await click(box); await p.keyboard.type(summary.split('\n')[0]); await p.keyboard.press('Enter'); await p.keyboard.type(summary.split('\n')[1]); }

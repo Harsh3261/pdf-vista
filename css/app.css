@@ -1207,3 +1207,4 @@ body.inl-docked .pb-rest { max-height: 156px; }
 @media (max-width: 899px) { #reportbar .rb.primary { right: -8px; } } @media (max-width: 430px) { #reportbar .rb.primary { right: -4px; } }
 @media (pointer: coarse) { .rp-act { height: 44px; min-width: 44px; font-size: 13px; } .rpage-acts { gap: 6px; } #reportnav .rn, #reportnav .rn-lab { height: 44px; } #reportnav .rn { flex: 0 0 44px; } }
 @media (max-width: 374px) { #reportnav { gap: 4px; padding: 4px; } #reportnav .rn-lab { min-width: 0; flex: 1 1 auto; padding: 0 6px; font-size: 14px; white-space: nowrap; } #reportnav .rn-lab svg { display: none; } }
+#sheet .desc-tools .grp { margin: 0; gap: 5px; } @media (pointer: coarse) { .btn.small.desc-tag { font-size: 12px; padding: 0 8px; } }
