@@ -108,7 +108,7 @@ const IDLE = { hand: 'Drag to scroll · pinch or Ctrl+wheel to zoom · tap a com
 const STROKE = ['#e5383b', '#ff9f1c', '#1a9b5b', '#1f6bff', '#0f766e', '#111111'];
 const HILITE = ['#ffd84d', '#7ee081', '#6ec8ff', '#ff8fc8', '#ffa94d'];
 const TEXTC = ['#111111', '#1f3fbf', '#c62828', '#1a7a4a', '#ffffff'];
-export const STAMPS = [['APPROVED', '#1a9b5b'], ['NOT APPROVED', '#c62828'], ['REVIEWED', '#1f6bff'], ['RECEIVED', '#1f6bff'], ['DRAFT', '#6b5bd6'], ['FINAL', '#1a9b5b'], ['CONFIDENTIAL', '#c62828'], ['VOID', '#c62828'], ['FOR COMMENT', '#d97706'], ['NONCONFORMING', '#c62828'], ['ACCEPTED', '#1a9b5b'], ['REJECTED', '#c62828'],
+export const STAMPS = [['APPROVED', '#1a9b5b'], ['NOT APPROVED', '#c62828'], ['REVIEWED', '#1f6bff'], ['RECEIVED', '#1f6bff'], ['DRAFT', '#475569'], ['FINAL', '#1a9b5b'], ['CONFIDENTIAL', '#c62828'], ['VOID', '#c62828'], ['FOR COMMENT', '#d97706'], ['NONCONFORMING', '#c62828'], ['ACCEPTED', '#1a9b5b'], ['REJECTED', '#c62828'],
   // QA / MRB dispositions
   ['INSPECTED', '#1f6bff'], ['FIRST ARTICLE', '#1f6bff'], ['ON HOLD', '#d97706'], ['QUARANTINE', '#c62828'], ['USE AS IS', '#1a9b5b'], ['REWORK', '#d97706'], ['SCRAP', '#c62828'], ['RETURN TO SUPPLIER', '#c62828']];
 
@@ -240,7 +240,8 @@ function init() {
   H.openNote = (o, pv, isNew) => Panels.openNote(o, pv, isNew);
   H.openBalloon = (o, pv, fresh) => Isir.openBalloon(o, fresh);
   H.balloonPlaced = (o, pv) => { // "Spec sheet: Later": placed, its dimension read from the drawing in the background
-    Isir.prefill(o).then((got) => { emit('objs', pv.key); toast(`Balloon ${Isir.bLabel(o)} placed${got ? ` – ${[o.spec.nom, o.spec.unit].filter(Boolean).join(' ')} read from the drawing` : ''}. Tap it for its spec.`); renderProps(); });
+    if (V.selected === o.id) select(null, null); // (the bar goes on offering Next, Sub, Custom and Suggest, 1.19.0)
+    Isir.prefill(o).then((got) => { emit('objs', pv.key); toast(`Balloon ${Isir.bLabel(o)} placed${got ? ` – ${Isir.specText(o.spec) || o.spec.desc} read from the drawing` : ''}. Tap it for its spec.`); renderProps(); });
   };
   H.renderProps = () => renderProps();
   H.askLink = (o, entry, fresh) => askLink(o, fresh);
@@ -477,7 +478,7 @@ async function offerRecovered() {
   const restore = async () => {
     box.remove(); busy('Restoring your unsaved work…');
     try {
-      await Recover.restore(rec, { startDoc, askPassword });
+      await Recover.restore(rec, { startDoc, askPassword }); if (S.report) import('./report.js?v=1.19.0').then(m => m.enterReportMode());
       if (!S.pages.length) throw new Error('nothing to restore');
       clearHistory(); showEmpty(false); for (const pv of V.views.values()) pv.el.classList.toggle('drawing', DRAW_TOOLS.has(V.tool));
       await syncPages(); S.dirty = true; emit('pages'); updateChrome(); Recover.changed(); Recover.backAgain();
@@ -882,7 +883,7 @@ function renderPropsInner() {
     // (2.46.7) a balloon's or number's fill: how see-through (the drawing shows through; outline and number stay solid).
     // A number below half strength takes its colour for its figure and ring, or white on white would vanish.
     if (o.type === 'marker' && o.color) add(range('Fill', 0.1, 1, 0.05, o.alpha ?? 1, (v) => mutateSel(x => { x.alpha = v; if (!x.balloon) { const thin = v < 0.5; x.ink = thin ? x.color : '#ffffff'; x.edge = thin ? x.color : '#ffffff'; } }, 'alpha', true), v => Math.round(v * 100) + '%'));
-    if (o.balloon) add(btn('edit', 'Spec & results', () => Isir.openBalloon(o)), btn('list', 'ISIR table', () => Panels.action('isir')), info(`Balloon ${Isir.bLabel(o)}: ${({ pass: 'PASS', fail: 'FAIL', open: 'not measured', ref: 'reference' })[Isir.result(o)]}`, Isir.result(o) === 'fail'));
+    if (o.balloon) add(btn('edit', 'Spec & results', () => Isir.openBalloon(o)), btn('list', 'ISIR table', () => Panels.action('isir')), info(`Balloon ${Isir.bLabel(o)}: ${({ pass: 'PASS', fail: 'FAIL', open: 'not measured', check: 'to check', ref: 'reference' })[Isir.result(o)]}`, Isir.result(o) === 'fail'));
     else if (o.type === 'marker') add(colorCtl(STROKE, o.color, (c) => mutateSel(x => x.color = c, 'c', true)),
       el('button', { type: 'button', class: 'tg', text: '−', 'aria-label': 'Lower number', onclick: () => { mutateSel(x => x.n = Math.max(1, x.n - 1), 'n' + Date.now()); renderProps(); } }),
       el('span', { class: 'info', text: 'No. ' + o.n }),
@@ -1306,7 +1307,7 @@ export async function insertFiles(files, at, fresh) {
         const mine = []; for (let i = 0; i < src.count; i++) mine.push(newEntry(src.id, i));
         entries.push(...mine);
         // saved here before with ISIR balloons? they come back as live balloons
-        try { const IsirData = await import('./isirdata.js?v=1.19.0'); const data = await IsirData.readData(bytes); const nb = data ? IsirData.restore(src, mine, data) : 0; if (nb) setTimeout(() => toast(`${nb} ISIR balloon${nb > 1 ? 's' : ''} from the last save ${nb > 1 ? 'are' : 'is'} back, with ${nb > 1 ? 'their' : 'its'} specs and measured values (Comment → Balloon / ISIR).`), 700); } catch (err) { console.warn(err); }
+        try { const IsirData = await import('./isirdata.js?v=1.19.0'); const data = await IsirData.readData(bytes); const nb = data ? await IsirData.restore(src, mine, data) : 0; if (nb) setTimeout(() => toast(`${nb} ISIR balloon${nb > 1 ? 's' : ''} from the last save ${nb > 1 ? 'are' : 'is'} back, with ${nb > 1 ? 'their' : 'its'} specs and measured values (Comment → Balloon / ISIR).${src.balloonsLost ? ` ${src.balloonsLost} more belonged to pages that are not in this file any more.` : ''}`), 700); } catch (err) { console.warn(err); }
         // saved here with its scans' pictures as taken? those pages come back as scanned pages (their look can change)
         try { const Scan = await import('./scan.js?v=1.19.0'); const ns = await Scan.restoreLooks(bytes, mine); if (ns) setTimeout(() => toast(`${ns === mine.length ? (ns === 1 ? 'The scanned page' : `All ${ns} scanned pages`) : `${ns} scanned page${ns > 1 ? 's' : ''}`} can still be adjusted – Pages → Adjust scan.`), 700); } catch (err) { console.warn(err); }
         if (gone()) return;

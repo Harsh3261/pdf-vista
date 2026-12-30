@@ -5,7 +5,7 @@ import * as Flow from './flow.js?v=1.19.0';
 import { pagePic, solid, inked, safeName, pdfjsLib, $, el, uid, download, baseName, fmtBytes, makeZip, dataUrlToBytes, rectFromAnchor, frame, rgbToHex, normRect, padRect, readFile, canShareFiles, shareFile, isIOS, isTouch, debounce, freeCanvas } from './lib.js?v=1.19.0';
 import { lineFam, undoDepth, forgetStep, S, charOffsets, ocrLines, spansReplaced, layoutRich, lineDrops, segFace, scriptShift, unlessClosed, checkpoint, emit, replaceSourceBytes, textLines, lineSpans, pageMeta, pageAnnots, delKey, viewport, effRot, effView, fontInfo, srcById, sourcesChecked, FAMILIES, fontOptions, textBoxSize, layoutLines, ASC, LINE, lineH, lookOf, measure, cssFont, spansAfterEdit, styleRange, styleAll, styleValue, undo as undoState, redo as redoState, onChange, offChange } from './state.js?v=1.19.0';
 import { V, viewFor, redraw, redrawAll, scrollToPage, setZoom, rerender } from './viewer.js?v=1.19.0';
-import { select, findObj, addObj, placeAt, P, deleteSelected, today } from './tools.js?v=1.19.0';
+import { select, findObj, addObj, placeAt, P, deleteSelected, today, freshBalloon } from './tools.js?v=1.19.0';
 import { fitText, COMMENT_TYPES, TYPE_LABEL, reflowPage, objBBox } from './objects.js?v=1.19.0';
 import { buildPdf, subsetPdf, renderImages, COMPRESS, FIT_STEPS, SaveError, keepScanOriginals } from './save.js?v=1.19.0';
 import { openSheet, closeSheet, sheetOpen, toast, notice, busy, modal, seg, check, swatches, ibtn, promptText, deliverFile, sentMsg, stoppable, isStopped } from './ui.js?v=1.19.0';
@@ -269,9 +269,9 @@ export function openDescEditor(o, pv) {
   let note, tools;
   const fitNote = () => {
     const e = S.pages.find(x => x.key === key); if (!e || !note) return;
-    const low = Math.min(...e.objs.filter(x => x.type === 'text' || x.type === 'panel').map(x => x.rect[1]));
-    const over = low < 36;
-    note.textContent = over ? 'Too long for this page – the end runs past the bottom margin. Shorten it or pick a smaller size.' : (cur()?.text.trim() ? 'Fits on the page.' : (o.summary ? 'Optional – leave it empty and nothing prints.' : 'Leave it empty and nothing prints under the photo.'));
+    const t = cur(), next = t && e.objs.filter(x => x.type === 'image' && x.base && x.rect[3] < t.rect[3] && x.rect[0] < t.rect[2] && x.rect[2] > t.rect[0]).map(x => x.rect[3]); // (the photo under it on a two-photo page)
+    const low = Math.min(...e.objs.filter(x => (x.type === 'text' || x.type === 'panel') && !x.reportFooter).map(x => x.rect[1])), onto = next?.length && t.rect[1] < Math.max(...next), over = low < 36 || onto;
+    note.textContent = onto ? 'Too long – it runs over the photo below. Shorten it or pick a smaller size.' : over ? 'Too long for this page – the end runs past the bottom margin. Shorten it or pick a smaller size.' : (cur()?.text.trim() ? 'Fits on the page.' : (o.summary ? 'Optional – leave it empty and nothing prints.' : 'Leave it empty and nothing prints under the photo.'));
     note.classList.toggle('warn', over);
   };
   const styleEd = () => { const t = cur(); if (!t || !ed) return; const cf = cssFont({ ...t, bold: false, italic: false }); ed.style.fontFamily = `"${cf.family}"`; ed.style.textAlign = t.align === 'center' ? 'center' : 'left'; };
@@ -1762,7 +1762,7 @@ async function deletePages(keys) {
 export function duplicatePages(keys) {
   checkpoint();
   const out = [];
-  for (const p of S.pages) { out.push(p); if (keys.includes(p.key)) { const c = structuredClone(p); c.key = uid('p'); const ids = new Map(c.objs.map(o => [o.id, uid()])); for (const o of c.objs) { o.id = ids.get(o.id); for (const [q, k] of [[o, 'below'], [o.measure, 'img']]) if (ids.has(q?.[k])) q[k] = ids.get(q[k]); } /* (1.19.0: a measure's photo too – new ones on the copy had no scale) */
+  for (const p of S.pages) { out.push(p); if (keys.includes(p.key)) { const c = structuredClone(p); c.key = uid('p'); const ids = new Map(c.objs.map(o => [o.id, uid()])); for (const o of c.objs) { freshBalloon(o); o.id = ids.get(o.id); for (const [q, k] of [[o, 'below'], [o.measure, 'img']]) if (ids.has(q?.[k])) q[k] = ids.get(q[k]); } /* (1.19.0: a measure's photo too – new ones on the copy had no scale) */
     if (c.src) { c.copy = uid('c'); for (const k of Object.keys(S.delAnnots)) { const [id, of] = k.slice(p.src.length + 1).split('~'); if (k.startsWith(p.src + '|') && (of || '') === (p.copy || '')) S.delAnnots[delKey(c, id)] = S.delAnnots[k]; } }
     out.push(c); } }
   S.pages = out; emit('pages');
@@ -2009,6 +2009,7 @@ export async function unlockSource(src) {
     let had = null; try { const P = await src.pdf.getPermissions(), F = pdfjsLib.PermissionFlag; had = { open: src.pw || '', noPrint: !!P && !P.includes(F.PRINT), noCopy: !!P && !P.includes(F.COPY), noEdit: !!P && !P.includes(F.MODIFY_CONTENTS) }; } catch { }
     const bytes = await decryptPdf(src.bytes, src.pw);
     await replaceSourceBytes(src, bytes); src.had = had; // (kept in memory only: Save offers to protect it again as it was)
+    { const D = await import('./isirdata.js?v=1.19.0'), data = src.balloonsLive ? null : await D.readData(bytes); if (data) await D.restore(src, S.pages.filter(e => e.src === src.id), data); } // (its balloons could not be read while it was locked)
     emit('all');
     toast('Unlocked – this copy can be edited and saved. It saves without protection unless you tick “Protect it again” in the Save panel.');
     return true;

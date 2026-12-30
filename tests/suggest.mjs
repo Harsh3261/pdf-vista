@@ -19,7 +19,7 @@ for (const w of WANT) ok(R.some(r => r.on && same(r.t, w)), `ticked: ${w}`);
 ok(R.filter(r => r.on).length === WANT.length, `nothing else is ticked (${R.filter(r => r.on).length})`);
 ok(['2.62', 'Ø.875'].every(w => R.some(r => !r.on && same(r.t, w))), 'reference dimensions ( ) are listed, not ticked');
 ok(!R.some(r => /SAMPLE|HINGE|4471|SCALE|8200|2\.25|SECTION|DRAWN|2031/.test(r.t)), 'title block, table and section names are left out');
-ok(await p.evaluate(() => [...document.querySelectorAll('[data-gtol]')].map(i => i.value).join()) === '.030,.010,.005,1', 'general tolerances read from the title block');
+ok(await p.evaluate(() => [...document.querySelectorAll('[data-gtol]')].map(i => i.value).filter(Boolean).join()) === '.030,.010,.005,1', 'general tolerances read from the title block');
 await p.click('.sug-row:has(b:text-is("BUSHING")) input'); ok(/Add 12 /.test(await p.textContent('[data-act=sug-add]')), 'unticked one: 12 to add');
 await p.click('[data-act=sug-add]'); await p.waitForTimeout(300); let B = await bals(p);
 ok(B.length === 12 && B.map(o => o.l).join() === '1,2,3,4,5,6,7,8,9,10,11,12', 'twelve balloons, 1 to 12');
