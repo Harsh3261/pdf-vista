@@ -127,6 +127,10 @@ Release: `python3 release.py X.Y.Z` stamps every code/CSS URL with the version a
 - `audit-text.mjs` (1.20.0) – editing the words of a PDF: every fault of the text audit, through the real path (tap, type, Save, Download) and read back from the
   saved file; needs poppler and mutool. Against 1.18.0 most lines fail. `node tests/audit-text.mjs http://localhost:8080/ [group,group]`.
 - `audit-ui.mjs` – the interface: keys, focus, Back, messages, words, colors; every panel at 320, 390, 768 and 1280 px (nothing cut off, 44 px for a finger); the report overview on a phone. 1.19.0 fails it.
+- `audit-robust.mjs` (1.20.0) – offline start and save, updates while the app is open, recovery in two tabs, blocked site data, names with code in them, the security policy: serves two
+  releases of the app by itself (made with release.py in /tmp); `node tests/audit-robust.mjs [folder of the app]`, `ONLY=start,update` runs some of it. Against 1.19.1 34 checks fail.
+  The page has a security policy now: a script that runs strings as code in the page (`eval`, `new Function`) needs `bypassCSP: true` in its newContext. After a change of a script inside
+  index.html run release.py (it writes the script's fingerprint into the policy).
 - `audit-pages.mjs` (1.19.0) – merge, split, comments, forms, signing, measuring, page marks: every fault of the pages audit, checked on the saved file; needs qpdf, mutool and python3 with pikepdf (`audit-pages-fixture.py` makes its files).
 - `audit-convert.mjs` (1.19.0) – conversions, Compare, Batch, copied text, page ranges, links: 85 checks (`audit-convert-fixture.py` makes its files).
 - `audit-stamps.mjs` (1.19.0) – stamps are saved with a name of their own.

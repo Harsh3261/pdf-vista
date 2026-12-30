@@ -2,7 +2,7 @@
 // whole drawing (deleting one renumbers the rest); each balloon has a spec – typed once: characteristic, nominal and
 // ± tolerance (or min / max), basic / reference, or a pass / fail check – and its measured values, one per part, judged
 // against it as they are typed. Export = the ballooned drawing pages followed by ISIR table pages, one PDF.
-import { el, $, PL, fontkit, baseName, svgEl } from './lib.js?v=1.19.1';
+import { el, $, PL, fontkit, baseName, svgEl, appFont } from './lib.js?v=1.19.1';
 import { S, checkpoint, emit, onChange, offChange, balloonLook, setBalloonLook, balloonSizeOf, resizeBalloon, resizeAllBalloons, bLabel, textLines, ocrLines, pageMeta, effRot } from './state.js?v=1.19.1';
 import { redrawAll, V, scrollToPage } from './viewer.js?v=1.19.1';
 import { select } from './tools.js?v=1.19.1';
@@ -545,7 +545,7 @@ export async function tableBytes(drawingBytes) {
   const doc = await PL.PDFDocument.load(drawingBytes, { updateMetadata: false }), mark = PL.PDFName.of(TABLE);
   for (let i = doc.getPageCount() - 1; i >= 0; i--) if (doc.getPageCount() > 1 && doc.getPage(i).node.get(mark)) doc.removePage(i);
   doc.registerFontkit(await fontkit());
-  const ttf = async (n) => new Uint8Array(await (await fetch(`fonts/${n}.ttf`)).arrayBuffer());
+  const ttf = async (n) => new Uint8Array(await appFont(n));
   const F = await doc.embedFont(await ttf('LiberationSans-Regular'), { subset: true }), FB = await doc.embedFont(await ttf('LiberationSans-Bold'), { subset: true });
   const PW = 792, PH = 612, M = 30, ink = PL.rgb(0.1, 0.1, 0.12), grey = PL.rgb(0.45, 0.45, 0.5), line = PL.rgb(0.7, 0.7, 0.74);
   const col = { pass: PL.rgb(0.1, 0.55, 0.3), fail: PL.rgb(0.78, 0.12, 0.12), check: PL.rgb(0.7, 0.35, 0), open: grey, ref: grey };
