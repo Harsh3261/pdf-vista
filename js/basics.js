@@ -1,6 +1,6 @@
 // Page size (A4 ↔ Letter and other sizes) and Copy text / Save as .txt.
 import { PL, pdfjsLib, PDFJS_OPTS, el, baseName, isIOS, isTouch, canShareFiles, shareFile } from './lib.js?v=1.19.0';
-import { S, emit, checkpoint, addSource, srcById, sourcesChecked, pageMeta, readOrder, isRTL } from './state.js?v=1.19.0';
+import { S, emit, checkpoint, addSource, srcById, sourcesChecked, pageMeta, pageAnnots, readOrder, isRTL } from './state.js?v=1.19.0';
 import { openSheet, closeSheet, toast, busy, modal, deliverFile } from './ui.js?v=1.19.0';
 import { icon } from './icons.js?v=1.19.0';
 import { V } from './viewer.js?v=1.19.0';
@@ -105,6 +105,8 @@ export async function openPageSize() {
 // Text of the document as it will be saved (your added text, edits and filled forms included), read back by pdf.js.
 // a line changed in the editor is written at the end of its page: read back, it goes where it stands – into its row, or under the line above it (1.19.0)
 function putBack(rows, mine) {
+  // (written straight after the last line, without a line end between: cut off from it first)
+  const inn = (i) => i.str.trim() && mine.some(o => i.y > o.rect[1] - 1 && i.y < o.rect[3] + 1 && i.x > o.rect[0] - 3 && i.x < o.rect[2] + 3); rows = rows.flatMap(r => { const out = [[]]; for (const i of r) { const b = out.at(-1).find(q => q.str.trim()); if (b && i.str.trim() && Math.abs(i.y - b.y) > b.s * 0.3 && (inn(i) || inn(b))) out.push([]); out.at(-1).push(i); } return out; });
   rows = rows.filter(r => r.some(i => i.str.trim())); const base = (r) => r.find(i => i.str.trim()), from = (r) => Math.min(...r.map(i => i.x)), to = (r) => Math.max(...r.map(i => i.x + i.w));
   const own = rows.filter((r, k) => { const b = base(r); return k && mine.some(o => b.y > o.rect[1] - 1 && b.y < o.rect[3] + 1 && b.x > o.rect[0] - 3 && b.x < o.rect[2] + 3); }), rest = rows.filter(r => !own.includes(r)); if (!rest.length) return rows;
   for (const r of own) {
@@ -121,7 +123,7 @@ export async function documentText(bytes, pages) {
     for (const i of pages) {
       const pg = await pdf.getPage(i + 1), tc = await withComments(await pg.getTextContent(), pg);
       let rows = [[]]; for (const it of tc.items) { if (it.str) rows.at(-1).push({ str: it.str, x: it.transform[4], y: it.transform[5], w: it.width, s: Math.hypot(it.transform[2], it.transform[3]) || 10 }); if (it.hasEOL) rows.push([]); }
-      const mine = (S.pages[i]?.objs || []).filter(o => o.type === 'textedit' && o.rect); if (mine.length) rows = putBack(rows, mine);
+      const mine = [...(S.pages[i]?.objs || []).filter(o => o.type === 'textedit' && o.rect), ...(S.pages[i]?.src ? await pageAnnots(S.pages[i]).catch(() => []) : []).filter(a => a.subtype === 'Widget' && a.rect)]; if (mine.length) rows = putBack(rows, mine); // (what is filled in, too)
       out.push(rows.map(r => (isRTL(r.map(i => i.str).join('')) ? readOrder(r) : r).map(i => i.str).join('')).join('\n').replace(/[ \t]+\n/g, '\n').trim());
     }
   } finally { pdf.destroy(); }
