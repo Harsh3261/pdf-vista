@@ -5,6 +5,7 @@ A fast, privacy-first PDF suite that runs 100% locally in your browser. Files ar
 Built by Harsh Patel · Evolved from [PDF Studio](https://github.com/Harsh3261/pdf-studio).
 
 ## What's New & Improved in PDF Vista
+- **Word, Excel and copied text (1.19.1)** work again for PDFs with links, highlights and other notes; the release before stopped with an error on them.
 - **Audit, first half (1.19.0):** saving, redaction, forms, signing, conversions and Compare were tested with several hundred awkward files and the saved results read back with other programs; about 120 faults fixed, each with a check of its own (`tests/audit-*.mjs`).
 - **ISIR (1.19.0):** MIN and MAX, tolerances on one side of the nominal, stacked, inch and angle tolerances are judged rightly; what cannot be read says CHECK with its reason, never PASS. Results first with *Next*, more than five parts, ISO 286-2 limits filled in, general tolerances kept with the drawing, a look before measured values are imported, method and remarks, numbers in reading order; balloons follow their pages and survive a password-protected drawing.
 - **Scanning (1.19.0, from PDF Studio 3.12.0):** many photos at once in less than half the memory with a count and Stop, Clean scan for a whole batch, better filters, Notes and Blueprint.
