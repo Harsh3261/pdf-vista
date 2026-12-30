@@ -61,7 +61,7 @@ const TILES = [
   ['sign', 'Fill & Sign', 'Fill forms, sign, add dates and check marks', 'sign'],
   ['scan', 'Scan document', 'Camera finds the page and snaps it for you', 'scan'],
   ['photos', 'Photos to PDF', 'Turn photos or scans into one PDF', 'image'],
-  ['report', 'Photo Report', 'Mark up photos, describe them, get one PDF', 'guide'],
+  ['report', 'Photo report', 'Mark up photos, describe them, get one PDF', 'guide'],
   ['merge', 'Merge PDFs', 'Combine several PDFs into one', 'insert'],
   ['batch', 'Batch', 'Compress, convert, watermark or protect many files at once', 'copy'],
   ['comment', 'Comment', 'Highlight, draw, sticky notes, stamps', 'comment'],

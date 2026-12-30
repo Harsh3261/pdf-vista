@@ -77,7 +77,7 @@ export async function applyPageSize(entries, W0, H0, mode) {
 }
 export async function openPageSize() {
   if (!S.pages.length) return;
-  if (S.report) { toast('Photo Report pages keep their own layout – their size is set when the report is made.', true); return; }
+  if (S.report) { toast('Photo report pages keep their own layout – their size is set when the report is made.', true); return; }
   const cur = S.pages[V.current] || S.pages[0];
   const sizes = await Promise.all(S.pages.map(visibleSize)), names = sizes.map(([w, h]) => sizeName(w, h));
   const curName = names[S.pages.indexOf(cur)], count = {}; for (const n of names) count[n] = (count[n] || 0) + 1;

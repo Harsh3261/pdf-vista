@@ -140,7 +140,7 @@ const PL = require('/home/claude/deps/node_modules/pdf-lib/cjs/index.js'); const
   const [fc] = await Promise.all([p.waitForEvent('filechooser'), tap('#sheet [data-act="first-photo"]')]); await fc.setFiles([`${OUT}/scan.jpg`]);
   await p.waitForFunction(() => window.__pdfstudio.S.pages.length === 2); await p.waitForTimeout(400);
   await p.evaluate(() => window.__pdfstudio.Panels.action('pagesize')); await p.waitForTimeout(300);
-  ok(/Photo Report pages keep their own layout/.test(await p.textContent('#toast')), `${tag} Photo Report: "${await p.textContent('#toast')}"`);
+  ok(/Photo report pages keep their own layout/.test(await p.textContent('#toast')), `${tag} Photo Report: "${await p.textContent('#toast')}"`);
 
   // ---------- Recent ----------
   await home();
