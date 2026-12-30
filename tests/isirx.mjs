@@ -13,14 +13,14 @@ const results = []; const ok = (c, m) => { results.push(!!c); console.log((c ? '
 const sh = (c, a, o = {}) => spawnSync(c, a, { encoding: 'utf8', ...o });
 const DIMS = [ // text, x, y (baseline), expected spec
   ['Ø25.00 ±0.05', 100, 500, { kind: 'tol', nom: '25.00', plus: '0.05' }],
-  ['40.0 +0.1/-0.0', 330, 500, { kind: 'tol', nom: '40.0', plus: '0.1', minus: '0' }],
+  ['40.0 +0.1/-0.0', 330, 500, { kind: 'tol', nom: '40.0', plus: '0.1', minus: '0.0' }], // (1.19.0: a tolerance keeps the decimals it is written with)
   ['12.00', 100, 400, { kind: 'tol', nom: '12.00', plus: '0.05', minus: '0.02' }],
   ['24.95-25.05', 330, 400, { kind: 'minmax', min: '24.95', max: '25.05' }],
   ['(60)', 100, 300, { kind: 'ref', nom: '60' }],
   ['M12x1.5-6H', 330, 300, { kind: 'attr' }],
   ['45° ±1°', 100, 200, { kind: 'tol', nom: '45', plus: '1', unit: '°' }],
   ['Ø 8 H7', 330, 200, { kind: 'tol', nom: '8' }],
-  ['.500 +.002/-.000', 520, 200, { kind: 'tol', nom: '.500', plus: '0.002', minus: '0', unit: 'in' }],
+  ['.500 +.002/-.000', 520, 200, { kind: 'tol', nom: '.500', plus: '.002', minus: '.000', unit: 'in' }],
 ];
 sh('python3', ['-c', `
 from reportlab.pdfgen import canvas
@@ -77,7 +77,7 @@ async function run(mobile) {
   fs.writeFileSync(`${OUT}/meas.csv`, '1,25.01,24.99,25.06\n2,40.05,40.12\n3,12.03,11.97\n4,25.00\n6,OK,OK,NG\n7,45.5\n99,1.0\n');
   await p.evaluate(() => window.__pdfstudio.Panels.action('isir')); await p.waitForSelector('#sheet[data-kind="isir"]');
   let [fc2] = await Promise.all([p.waitForEvent('filechooser'), tap('#sheet [data-act="isir-import"]')]);
-  await fc2.setFiles(`${OUT}/meas.csv`); await p.waitForTimeout(800);
+  await fc2.setFiles(`${OUT}/meas.csv`); await tap('#sheet [data-act="imp-fill"]'); await p.waitForTimeout(500); // (1.19.0: shown first, then filled in)
   const t1 = (await p.textContent('#toast')).trim();
   const st1 = await p.evaluate(() => window.__pdfstudio.S.pages[0].objs.filter(o => o.balloon).map(o => [o.n, o.actual.join('|')]));
   ok(/filled for 6 balloons/.test(t1) && /Not on this drawing: 99/.test(t1) && JSON.stringify(st1.slice(0, 4)) === JSON.stringify([[1, '25.01|24.99|25.06'], [2, '40.05|40.12'], [3, '12.03|11.97'], [4, '25.00']]) && st1[5][1] === 'OK|OK|NG', `${tag} CSV import: “${t1}”`);
@@ -93,7 +93,7 @@ ws.append([9, 'Pin', 0.5, 0.002, 0, 0.5012, 0.5031, 0.0012])
 ws.append(['3', 'stacked', 12, 0.05, -0.02, 12.06, None, 0.06])
 wb.save('${OUT}/cmm.xlsx')`]);
   [fc2] = await Promise.all([p.waitForEvent('filechooser'), tap('#sheet [data-act="isir-import"]')]);
-  await fc2.setFiles(`${OUT}/cmm.xlsx`); await p.waitForTimeout(800);
+  await fc2.setFiles(`${OUT}/cmm.xlsx`); await tap('#sheet [data-act="imp-fill"]'); await p.waitForTimeout(500); // (1.19.0: shown first, then filled in)
   const t2 = (await p.textContent('#toast')).trim();
   const st2 = await p.evaluate(() => Object.fromEntries(window.__pdfstudio.S.pages[0].objs.filter(o => o.balloon).map(o => [o.n, o.actual.join('|')])));
   ok(/filled for 3 balloons/.test(t2) && st2[8] === '8.007|8.012' && st2[9] === '0.5012|0.5031' && st2[3] === '12.06', `${tag} Excel import with headings (values from “Measured” columns only, not Nominal / Deviation): ${JSON.stringify({ 3: st2[3], 8: st2[8], 9: st2[9] })}`);
@@ -112,7 +112,7 @@ ws = openpyxl.load_workbook('${f}').active
 rows = [[c.value for c in r] for r in ws.iter_rows()]
 hi = next(i for i, r in enumerate(rows) if r and r[0] == 'No.')
 data = rows[hi + 1:]
-fails = [ws.cell(row=hi + 2 + i, column=len(rows[hi]) - 1).font.color.rgb for i, r in enumerate(data) if r[len(rows[hi]) - 2] == 'FAIL']
+fails = [ws.cell(row=hi + 2 + i, column=rows[hi].index('Result') + 1).font.color.rgb for i, r in enumerate(data) if r[rows[hi].index('Result')] == 'FAIL']
 print(json.dumps({'head': rows[hi], 'data': data, 'part': rows, 'failColor': fails[:1]}, default=str))`]).stdout || '{}');
   const row1 = info.data?.[0] || [];
   ok(info.head?.[0] === 'No.' && info.head.includes('#5') && info.head.includes('Result') && info.data.length === 10, `${tag} Excel: one row per balloon under a heading row (${info.data?.length} rows)`);
