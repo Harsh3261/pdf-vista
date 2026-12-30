@@ -1,5 +1,5 @@
 // Pointer interaction for every tool: create, select, move, resize.
-import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor } from './lib.js?v=1.19.1';
+import { uid, normRect, rectFromAnchor, frame, intersectRect, svgEl, clamp, edgeFor, isPhotoPage, accentColor, setting } from './lib.js?v=1.19.1';
 import { S, unlessClosed, checkpoint, emit, textLines, charOffsets, lineSpans, effRot, textBoxSize, balloonLook, balloonNext, nextLabel, subLetter } from './state.js?v=1.19.1';
 const RC = () => P.report?.color || '#ffd400';
 const inkOn = (hex) => { const n = parseInt(hex.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.55 ? '#111111' : '#ffffff'; };
@@ -453,7 +453,7 @@ function nextFieldName(base) {
 }
 export function today(fmt) {
   const d = new Date(), p = (n) => String(n).padStart(2, '0');
-  const f = fmt || localStorage.getItem('pdfvista.datefmt') || 'YYYY-MM-DD';
+  const f = fmt || setting('pdfvista.datefmt') || 'YYYY-MM-DD';
   const mon = d.toLocaleString('en-US', { month: 'short' });
   return f.replace('YYYY', d.getFullYear()).replace('MMM', mon).replace('MM', p(d.getMonth() + 1)).replace('DD', p(d.getDate()));
 }
