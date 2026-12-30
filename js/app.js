@@ -472,7 +472,7 @@ async function offerRecovered() {
   const restore = async () => {
     box.remove(); busy('Restoring your unsaved work…');
     try {
-      await Recover.restore(rec, { startDoc, askPassword });
+      await Recover.restore(rec, { startDoc, askPassword }); if (S.report) import('./report.js?v=1.19.0').then(m => m.enterReportMode());
       if (!S.pages.length) throw new Error('nothing to restore');
       clearHistory(); showEmpty(false); for (const pv of V.views.values()) pv.el.classList.toggle('drawing', DRAW_TOOLS.has(V.tool));
       await syncPages(); S.dirty = true; emit('pages'); updateChrome(); Recover.changed(); Recover.backAgain();
@@ -1294,7 +1294,7 @@ export async function insertFiles(files, at, fresh) {
         const mine = []; for (let i = 0; i < src.count; i++) mine.push(newEntry(src.id, i));
         entries.push(...mine);
         // saved here before with ISIR balloons? they come back as live balloons
-        try { const IsirData = await import('./isirdata.js?v=1.19.0'); const data = await IsirData.readData(bytes); const nb = data ? IsirData.restore(src, mine, data) : 0; if (nb) setTimeout(() => toast(`${nb} ISIR balloon${nb > 1 ? 's' : ''} from the last save ${nb > 1 ? 'are' : 'is'} back, with ${nb > 1 ? 'their' : 'its'} specs and measured values (Comment → Balloon / ISIR).`), 700); } catch (err) { console.warn(err); }
+        try { const IsirData = await import('./isirdata.js?v=1.19.0'); const data = await IsirData.readData(bytes); const nb = data ? await IsirData.restore(src, mine, data) : 0; if (nb) setTimeout(() => toast(`${nb} ISIR balloon${nb > 1 ? 's' : ''} from the last save ${nb > 1 ? 'are' : 'is'} back, with ${nb > 1 ? 'their' : 'its'} specs and measured values (Comment → Balloon / ISIR).`), 700); } catch (err) { console.warn(err); }
         // saved here with its scans' pictures as taken? those pages come back as scanned pages (their look can change)
         try { const Scan = await import('./scan.js?v=1.19.0'); const ns = await Scan.restoreLooks(bytes, mine); if (ns) setTimeout(() => toast(`${ns === mine.length ? (ns === 1 ? 'The scanned page' : `All ${ns} scanned pages`) : `${ns} scanned page${ns > 1 ? 's' : ''}`} can still be adjusted – Pages → Adjust scan.`), 700); } catch (err) { console.warn(err); }
         if (gone()) return;

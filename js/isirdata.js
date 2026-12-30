@@ -37,10 +37,19 @@ export async function readData(bytes) {
   return null;
 }
 // a just-opened source: its saved balloons come back as live objects on its pages
-export function restore(src, entries, data) {
-  let n = 0;
+// the page numbers kept with the data are of the file as it was saved here: another program (PDF Studio, Acrobat, our own Extract) may have taken pages out
+// or moved them. Each page's balloons go to the page that has their numbers drawn on it
+async function drawnOn(pdf, i) {
+  const c = await (await pdf.getPage(i + 1)).getTextContent({ includeMarkedContent: true }), out = new Set(); let on = 0;
+  for (const t of c.items) { if (t.type?.startsWith('beginMarked')) { if (on || t.tag === 'OC') on++; } else if (t.type === 'endMarkedContent') { if (on) on--; } else if (on && t.str?.trim()) out.add(t.str.trim()); }
+  return out;
+}
+const drawn = (o) => (o.label ? String(o.label) : String(o.n) + (o.sub || '')).replace(/[^\x20-\x7e]/g, '?').trim();
+export async function restore(src, entries, data) {
+  let n = 0; const seen = new Map(), used = new Set(), on = async (i) => { if (!seen.has(i)) seen.set(i, await drawnOn(src.pdf, i).catch(() => new Set())); return seen.get(i); };
+  const place = async (pg) => { const L = (pg.objs || []).filter(o => o?.balloon).map(drawn); for (const i of [pg.i, ...entries.map(e => e.idx)]) if (i < src.count && !used.has(i) && L.every(l => L.length && i >= 0) && (await on(i), L.every(l => seen.get(i).has(l)))) { used.add(i); return i; } return -1; };
   for (const pg of data.pages) {
-    const e = entries.find(x => x.src === src.id && x.idx === pg.i); if (!e) continue;
+    const at = await place(pg), e = entries.find(x => x.src === src.id && x.idx === at); if (!e) { src.balloonsLost = (src.balloonsLost || 0) + (pg.objs || []).length; continue; }
     for (const o of pg.objs || []) { if (o?.type !== 'marker' || !o.balloon) continue; e.objs.push({ ...o, id: uid() }); n++; }
   }
   if (n) { src.balloonsLive = true; if (data.isir && !S.isir) S.isir = data.isir; }

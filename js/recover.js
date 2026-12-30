@@ -18,7 +18,7 @@ const wipe = (st, doc) => st.delete(IDBKeyRange.bound(doc + '|', doc + '|\uffff'
 let timer = 0, written = new Set(), docId = null, busyNow = false, again = false, baseEdits = 0;
 // how much work the copy holds: undo steps, pages not from a file (scans, photos), things placed on pages, form entries
 const work = () => baseEdits + undoDepth() + S.pages.reduce((n, e) => n + (e.objs?.length || 0) + (e.src ? 0 : 1) + (e.rot ? 1 : 0), 0) + Object.keys(S.formValues || {}).length;
-const state = () => ({ pages: S.pages, formValues: S.formValues, delAnnots: S.delAnnots, marks: S.marks, bookmarks: S.bookmarks, bmEdited: S.bmEdited, docInfo: S.docInfo, isir: S.isir });
+const state = () => ({ pages: S.pages, formValues: S.formValues, delAnnots: S.delAnnots, marks: S.marks, bookmarks: S.bookmarks, bmEdited: S.bmEdited, docInfo: S.docInfo, isir: S.isir, report: !!S.report, live: S.sources.filter(s => s.balloonsLive).map(s => s.id) });
 // a new document: its copy starts afresh
 export function begin() { clear(); pagesKept = 0; oldCopy = false; docId = Math.random().toString(36).slice(2); written = new Set(); baseEdits = 0; hold(docId); }
 // a change: kept a moment later (several changes in a row: once)
@@ -100,7 +100,7 @@ export async function restore(rec, { startDoc, askPassword }) {
     const src = await addSource(new Uint8Array(r.bytes), r.name, askPassword); src.id = id; // (same id: its pages and edits stay attached)
   }
   for (const id of rec.assets) { const r = by.get('asset:' + id); if (!r) continue; const blob = new Blob([r.bytes], { type: r.mime }); S.assets.set(id, { id, blob, mime: r.mime, w: r.w, h: r.h, url: URL.createObjectURL(blob), ...(r.bw ? { bw: true } : {}), ...(r.source ? { source: true } : {}) }); }
-  const s = rec.state; S.pages = s.pages; S.formValues = s.formValues || {}; S.delAnnots = s.delAnnots || {}; S.marks = s.marks || {}; S.bookmarks = s.bookmarks; S.bmEdited = !!s.bmEdited; S.docInfo = s.docInfo || null; S.isir = s.isir || null;
+  const s = rec.state; S.pages = s.pages; S.formValues = s.formValues || {}; S.delAnnots = s.delAnnots || {}; S.marks = s.marks || {}; S.bookmarks = s.bookmarks; S.bmEdited = !!s.bmEdited; S.docInfo = s.docInfo || null; S.isir = s.isir || null; S.report = !!s.report; for (const src of S.sources) if (s.live?.includes(src.id)) src.balloonsLive = true;
   docId = rec.doc; hold(docId); written = new Set(); oldCopy = !!rec.old; baseEdits = rec.edits || 0; keep(true); // (its files are written to the copy afresh)
 }
 // the start screen's offer

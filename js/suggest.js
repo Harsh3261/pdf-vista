@@ -36,6 +36,7 @@ export function generalTol(lines) {
   const left = lines.filter(l => /^[^\w.]*\.?X{1,4}[\s.…·]*$/i.test(l.t)), right = lines.filter(l => /^[\s.…·]*±\s*[.,]?\d/.test(l.t)), rows = left.map(l => { const r = (l.a || 0) * Math.PI / 180, q = right.map(m => { const dx = m.cx - l.cx, dy = m.cy - l.cy; return [m, dx * Math.cos(r) + dy * Math.sin(r), -dx * Math.sin(r) + dy * Math.cos(r)]; }).filter(([m, u, v]) => u > 0 && u < l.h * 20 && Math.abs(v) < l.h * 0.5).sort((p, q) => Math.abs(p[2]) - Math.abs(q[2]))[0]; return q ? { t: l.t.trim() + ' ' + q[0].t.replace(/^[\s.…·]+/, '') } : null; }).filter(Boolean);
   for (const l of [...lines, ...rows]) { const t = String(l.t).replace(/\s+/g, ' '); let m;
     if ((m = /^[^\w.]*[.0]?\.?(X+)(?:\.(X+))?[^\dX±]*±\s*([.,]?\d[\d.,]*)/i.exec(t)) && !/^\W*X±/i.test(t)) put((m[2] || (/^\W*X$/i.test(m[1]) && !/^[^X]*\./i.test(t) ? '' : m[1])).length, m[3]);
+    else if ((m = /\bANG(?:LES?|ULAR)\b[^\d±]*±?\s*(?:(\d+)\s*°\s*)?(\d+)\s*['′’]/i.exec(t))) put('a', String(+((+(m[1] || 0)) + m[2] / 60).toFixed(4)));
     else if ((m = /\bANGLES?\b[^\d±]*±?\s*(\d*\.?\d+)\s*°/i.exec(t)) || (m = /\bANGULAR\b[^\d±]*±?\s*(\d*\.?\d+)/i.exec(t))) put('a', m[1]); }
   for (const k in g) if (!g[k] || k === '0' || !(+g[k] > 0)) delete g[k]; return g;
 }
@@ -105,10 +106,10 @@ export function pick(lines, look = null) {
     const e = low && dims.get(low), pure = (s) => new RegExp(`^(Ø|R)?\\s*${NUM}$`).test(s), val = (s) => +s.replace(/[^\d.,]/g, '').replace(',', '.');
     if (e && pure(core) && pure(e.core) && val(core) !== val(e.core) && Math.abs(val(core) - val(e.core)) < Math.max(0.3, val(core) * 0.03) && Math.abs(rel(l, low)[0]) < l.h * 2) { const [a, b] = [val(core) < val(e.core) ? core : e.core, val(core) < val(e.core) ? e.core : core].map(s => s.replace(/^(Ø|R)\s*/, '')), sign = /^(Ø|R)/.exec(core + '') || /^(Ø|R)/.exec(e.core); core = (sign?.[1] || '') + a + '/' + b; ref ||= e.ref; t += ' / ' + low.t; g.push(low); low = next(low, 1.7, 1); }
     for (let k = 0; low && k < 2; k++) { if (dims.has(low) || !/^\(?\s*[A-Z][A-Z0-9 .()/'-]{1,24}\)?$/.test(low.t) || low.w > l.w * 1.6 || Math.abs(rel(l, low)[0]) > Math.max(l.h * 1.5, Math.abs(l.w - low.w) / 2 + l.h * 0.5) || ADMIN.test(low.t) || low.lead || low.t.replace(/[()]/g, '').replace(/\b(TYP\.?( \d+)?|\d+ PLCS?)\b/g, '').trim().split(' ').length > 2) break; words = (words + ' ' + low.t).trim(); g.push(low); if (/\)$/.test(low.t)) ref = true; low = next(low, 1.7, 1); }
-    const plain = core.replace(/\s*REF\b\.?/i, ''), gdt = new RegExp(`^(Ø?\\s*(?:0?\\.\\d+|\\d\\.\\d+))\\s*(?:[ⓂⓁⓅ]|\\(M\\)|M)?\\s+([A-Z](?:\\s*[-|]?\\s*[A-Z]){0,2})$`).exec(plain);
+    const plain = core.replace(/\s*REF\b\.?/i, ''), gdt = new RegExp(`^(Ø?\\s*(?:0?\\.\\d+|\\d\\.\\d+))\\s*(?:[ⓂⓁⓅ]|\\(M\\)|M)?\\s+((?![RXFS]$)[A-HJ-NPR-Z](?:(?:\\s*[-|]\\s*|\\s+)[A-HJ-NPR-Z]){0,2})$`).exec((plain + ' ' + words).trim());
     let spec = gdt ? { kind: 'minmax', min: '', max: gdt[1].replace(/[^\d.]/g, '') } : parseDim(plain) || parseDim(plain.replace(/\s+[A-Z].*$/, ''));
     if (!d.firm && g.length === 1 && (!spec || !/^[^\d]*\d{2,4}\b/.test(plain))) continue;
-    const desc = [gdt ? gdt[1] + ' | ' + gdt[2] : plain, words.replace(/^[()\s]+|[()\s]+$/g, '')].filter(Boolean).join(' '); spec = { ...(spec || { kind: 'attr' }), desc }; if (ref) { spec = { kind: 'ref', nom: spec.nom ?? spec.max ?? spec.min ?? '', unit: spec.unit, desc }; if (!spec.nom || /\//.test(core)) spec.nom = core.replace(/^(Ø|R)\s*/, ''); }
+    const desc = [gdt ? gdt[1] + ' | ' + gdt[2] : plain, gdt ? '' : words.replace(/^[()\s]+|[()\s]+$/g, '')].filter(Boolean).join(' '); spec = { ...(spec || { kind: 'attr' }), desc }; if (ref) { spec = { kind: 'ref', nom: spec.nom ?? spec.max ?? spec.min ?? '', unit: spec.unit, desc }; if (!spec.nom || /\//.test(core)) spec.nom = core.replace(/^(Ø|R)\s*/, ''); }
     const two = dual(l.t); if (two && !spec.unit) spec.unit = two; 
     add(g, { doubt: two === false, kind: ref ? 'ref' : d.firm ? 'dim' : 'plain', t: desc, spec });
   }

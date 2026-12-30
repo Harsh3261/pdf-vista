@@ -20,8 +20,8 @@ export function renumber() {
   // A balloon whose number + letter is already taken (a page was duplicated) goes to the end, after the originals.
   const seen = new Set(), keep = [], dup = [];
   S.pages.forEach((e, pi) => e.objs.forEach(o => { if (!o.balloon || o.free) return; const k = o.n + '|' + (o.sub || ''); (seen.has(k) ? dup : keep).push(o); seen.add(k); }));
-  const ns = [...new Set(keep.map(o => o.n))].sort((a, b) => a - b), map = new Map(ns.map((n, i) => [n, i + 1]));
-  let changed = false, next = ns.length;
+  const ns = [...new Set(keep.map(o => o.n))].sort((a, b) => a - b), map = new Map(ns.map((n, i) => [n, S.isir?.keep ? n : i + 1])); // (numbers taken over from another program's drawing are its numbers: gaps stay)
+  let changed = false, next = S.isir?.keep ? Math.max(0, ...ns) : ns.length;
   for (const o of keep) { const v = map.get(o.n); if (o.n !== v) { o.n = v; changed = true; } }
   const dmap = new Map(); for (const o of dup) { if (!dmap.has(o.n)) dmap.set(o.n, ++next); const v = dmap.get(o.n); if (o.n !== v) { o.n = v; changed = true; } }
   return changed;
@@ -38,7 +38,7 @@ onChange((kind) => {
     if (sh && !sh.hidden && !sh.contains(document.activeElement?.closest?.('input') || null)) openIsir(lastBuild);
   } finally { fixing = false; }
 });
-const num = (v) => { const s = String(v ?? '').trim().replace(',', '.'); return s === '' || isNaN(+s) ? null : +s; };
+const num = (v) => { const s = String(v ?? '').trim().replace(',', '.').replace(/^[−–‑]/, '-'); return s === '' || isNaN(+s) ? null : +s; };
 // the limits a value must fall in (null when the spec has none to judge by)
 // decimals written in a value ("4.500" → 3): limits keep them, so 4.500 is not shown as 4.5
 const decs = (...v) => Math.min(6, Math.max(0, ...v.map(x => (/[.,](\d+)\s*$/.exec(String(x ?? '').trim())?.[1] || '').length)));
@@ -49,8 +49,12 @@ export function limits(sp) {
   const p = num(sp.plus), m = num(sp.minus);
   // no tolerance typed (a general tolerance applies): nothing to judge against yet – never "exactly the nominal"
   if (p == null && m == null) return null;
-  return { lo: n - Math.abs(m ?? p ?? 0), hi: n + Math.abs(p ?? 0), d: decs(sp.nom, sp.plus, sp.minus) };
+  if ((p == null && String(sp.plus ?? '').trim()) || (m == null && String(sp.minus ?? '').trim())) return null; // (typed, but not a number: nothing is judged)
+  const lo = m == null ? n - Math.abs(p) : n + low(sp.minus, m), hi = p == null ? n : n + p; if (lo > hi) return null;
+  return { lo, hi, d: decs(sp.nom, sp.plus, sp.minus) };
 }
+// the lower deviation: 0.05 and -0.05 are both 0.05 below; only a written + (+0.02) is above the nominal
+const low = (s, m) => /^\s*\+/.test(String(s)) ? m : -Math.abs(m);
 export const fmtL = (v, L) => v == null ? '' : L?.d ? (+v).toFixed(L.d) : fmt(v);
 // one measured value → 'pass' | 'fail' | null (not entered / not judged)
 export function judge(sp, v) {
@@ -60,8 +64,8 @@ export function judge(sp, v) {
 }
 export function result(o) {
   if (o.spec.kind === 'ref') return 'ref';
-  const r = (o.actual || []).map(v => judge(o.spec, v)).filter(Boolean);
-  return !r.length ? 'open' : r.includes('fail') ? 'fail' : 'pass';
+  const r = (o.actual || []).filter(v => String(v ?? '').trim() !== '').map(v => judge(o.spec, v));
+  return r.includes('fail') ? 'fail' : !r.length || r.includes(null) ? 'open' : 'pass'; // (a result that cannot be read is not a pass)
 }
 const fmt = (v) => (v == null ? '' : String(+(+v).toFixed(6)));
 export function specText(sp) {
@@ -70,7 +74,7 @@ export function specText(sp) {
   if (sp.kind === 'minmax') return `${sp.min || '–'} … ${sp.max || '–'} ${sp.unit || ''}`.trim();
   const p = num(sp.plus), m = num(sp.minus);
   if (num(sp.nom) == null) return '';
-  const tol = p != null && (m == null || Math.abs(m) === Math.abs(p)) ? ` ± ${fmt(Math.abs(p))}` : ` +${fmt(Math.abs(p ?? 0))} / −${fmt(Math.abs(m ?? 0))}`;
+  const tol = p != null && p >= 0 && (m == null || low(sp.minus, m) === -p) ? ` ± ${fmt(Math.abs(p))}` : ` ${(p ?? 0) < 0 ? '−' : '+'}${fmt(Math.abs(p ?? 0))} / ${low(sp.minus, m ?? 0) > 0 ? '+' : '−'}${fmt(Math.abs(m ?? 0))}`;
   return `${sp.nom}${p == null && m == null ? '' : tol} ${sp.unit || ''}`.trim();
 }
 const RES = { pass: 'PASS', fail: 'FAIL', open: '—', ref: 'REF' };
@@ -91,6 +95,8 @@ export function parseDim(raw) {
   // reference: (40) or 40 REF
   if ((m = new RegExp('^\\(\\s*[ØR⌀]?\\s*(' + NUM + ')\\s*\\)$').exec(t.replace(/^\d+\s*[xX]\s*/, ''))) || (m = new RegExp('(' + NUM + ')\\s*REF\\b', 'i').exec(t))) return { desc, kind: 'ref', nom: clean(m[1]), unit };
   const body = t.replace(/^\d+\s*[xX×]\s*/, '').replace(/^(Ø|⌀|DIA\.?|R|SR|SØ|CR)\s*/i, '');
+  // degrees and minutes: 30° ±0°30', 45°15' ±30'
+  if ((m = /^(\d+(?:[.,]\d+)?)\s*°\s*(?:(\d+)\s*['′’]\s*)?±\s*(?:(\d+(?:[.,]\d+)?)\s*°\s*)?(?:(\d+)\s*(?:['′’]|$))?/.exec(body)) && (m[2] || m[4])) { const d = (a, b) => String(+(+(a || '0').replace(',', '.') + (b || 0) / 60).toFixed(4)); return { desc, kind: 'tol', nom: d(m[1], m[2]), plus: d(m[3], m[4]), minus: '', unit: '°' }; }
   // nominal ± tol
   if ((m = new RegExp('^(' + NUM + ')\\s*°?\\s*±\\s*(' + NUM + ')').exec(body))) return { desc, kind: 'tol', nom: clean(m[1]), plus: clean(m[2]), minus: '', unit };
   // nominal +a / -b (stacked or in a row; a zero side written 0)
@@ -99,6 +105,11 @@ export function parseDim(raw) {
     m = [m[0], m[1], m[2] ?? m[3], m[4] ?? m[5]];
     const a = n2(m[2].replace(/\s/g, '')), b = n2(m[3].replace(/\s/g, ''));
     return { desc, kind: 'tol', nom: clean(m[1]), plus: String(Math.abs(a)), minus: String(Math.abs(b)), unit };
+  }
+  // both on one side of the nominal: 50 -0.025/-0.050, 25 +0.05/+0.02 (a shaft or hole fit written out), the fit before it left in
+  if ((m = new RegExp('^(' + NUM + ')\\s*(?:([A-Za-z]{1,2}\\d{1,2})\\s*)?\\(?\\s*([-+]\\s*' + NUM + ')\\s*/?\\s*([-+]\\s*' + NUM + '|0(?:[.,]0*)?(?![\\d.,]))\\s*\\)?').exec(body)) && (m[2] || m[3][0] === m[4][0])) {
+    const a = m[3].replace(/\s/g, '').replace(',', '.'), b = m[4].replace(/\s/g, '').replace(',', '.'), [hi, lo] = +a >= +b ? [a, b] : [b, a];
+    return { desc, kind: 'tol', nom: clean(m[1]), plus: hi.replace(/^\+/, ''), minus: +lo > 0 ? '+' + lo.replace(/^\+/, '') : lo.replace(/^-/, ''), unit, ...(m[2] ? { fit: m[2] } : {}) };
   }
   if ((m = new RegExp('^(' + NUM + ')\\s*°?\\s*(-\\s*' + NUM + ')\\s*/?\\s*(\\+\\s*' + NUM + ')').exec(body))) {
     return { desc, kind: 'tol', nom: clean(m[1]), plus: String(Math.abs(n2(m[3].replace(/\s/g, '')))), minus: String(Math.abs(n2(m[2].replace(/\s/g, '')))), unit };
@@ -168,7 +179,7 @@ async function scanDimension(entry, cx, cy) {
           const named = L.cutStart ? plain.replace(/^\S+\s+/, '') : plain; // (a first word cut at the patch's edge is left off: urface finish)
           const lbl = /^([A-Za-z][A-Za-z .\/-]{3,}):\s*\d/.exec(plain); if (lbl) spec.desc = named;
           else if (/^[A-Za-z]{3,}(?: [A-Za-z]+)* \S*\d/.test(plain) && plain.length <= 60) spec.desc = named; // (Rod diameter 2.250 in: its words name it)
-          const v = String(spec.nom ?? spec.max ?? spec.min ?? ''); if (/^\d$/.test(v)) continue; // (a lone digit: noise, a note number)
+          const v = String(spec.nom || spec.max || spec.min || ''); if (/^\d$/.test(v)) continue; // (a lone digit: noise, a note number)
           // the unit written after the number (4500 psi, 318400 lbf, 4.18 in²): kept, not taken for a length
           if (!spec.unit && spec.kind !== 'attr') { const u = new RegExp(v.replace('.', '\\.') + '\\s*(psi|[lI]bf|kN|MPa|bar|N·?m|Nm|in²|in2|°F|°C|mm|in)\\b', 'i').exec(plain.replace(/,/g, '')); if (u) spec.unit = u[1].replace(/^Ibf$/i, 'lbf').replace('in2', 'in²'); }
           consider(L.conf - near + q - junk, t, spec);
@@ -256,16 +267,17 @@ export async function readDimension(entry, cx, cy) {
   // where it was read on the page (shown on the drawing while the balloon is chosen, 2.43.6)
   const wbox = (ws) => { const ps = ws.flatMap(w => [[w.u0, 0], [w.u1, 0], [w.u0, w.size], [w.u1, w.size]].map(([u, v]) => [w.L.x + u * w.c - v * w.sn, w.L.y + u * w.sn + v * w.c - w.size * 0.2 * (w.c ? 1 : 0)])); return [Math.min(...ps.map(p => p[0])), Math.min(...ps.map(p => p[1])), Math.max(...ps.map(p => p[0])), Math.max(...ps.map(p => p[1]))]; };
   const readAt = wbox(row.slice(a, b + 1).map(x => x.w));
-  const right = row[b].p.u1;
-  const stack = words.filter(w => w.L !== w0.L && w.ang === w0.ang && /^[+\-−±]?\s*\d|^0$/.test(w.t)).map(w => ({ w, p: inW0(w) }))
+  const up1 = b > a && /^[+\-−]\s*\.?\d/.test(row[b].w.t) ? row[b] : null, right = up1 ? up1.p.u0 : row[b].p.u1; // (the upper tolerance is often on the number's own line already: 40 -0.025, with -0.050 under it)
+  const stack = words.filter(w => w.L !== w0.L && w.ang === w0.ang && /^[+\-−±]?\s*\.?\d/.test(w.t)).map(w => ({ w, p: inW0(w) }))
     .filter(({ p }) => p.u0 >= right - 2 && p.u0 - right < w0.size * 1.5 && Math.abs(p.v) < w0.size * 1.1)
     .sort((x, y) => y.p.v - x.p.v); // upper first (+), then lower (−)
-  if (stack.length >= 2 && !/±|\+\s*\d/.test(text)) text += ' ' + stack.slice(0, 2).map(x => x.w.t).join(' / ');
+  if (up1 && stack.length && !/±/.test(text)) text += ' / ' + stack[0].w.t;
+  else if (stack.length >= 2 && !/±|\+\s*\d/.test(text)) text += ' ' + stack.slice(0, 2).map(x => x.w.t).join(' / ');
   // limits stacked one over the other (4.505 over 4.500), same size, same column: read as min / max
-  else if (/^[ØR⌀]?\s*\d/.test(w0.t) && !/[±+\-/]/.test(text.replace(/^[^\d]*/, ''))) {
+  else if (/^[ØR⌀]?\s*\.?\d/.test(w0.t) && !/[±+\-/]/.test(text.replace(/^[^\d]*/, ''))) {
     const val = (t) => n2(t.replace(/^[ØR⌀]/, ''));
     const v0 = val(w0.t);
-    const other = words.filter(w => w.L !== w0.L && w.ang === w0.ang && /^[ØR⌀]?\d/.test(w.t) && Math.abs(w.size - w0.size) < w0.size * 0.2).map(w => ({ w, p: inW0(w), v: val(w.t) }))
+    const other = words.filter(w => w.L !== w0.L && w.ang === w0.ang && /^[ØR⌀]?\.?\d/.test(w.t) && Math.abs(w.size - w0.size) < w0.size * 0.2).map(w => ({ w, p: inW0(w), v: val(w.t) }))
       .filter(({ p, v }) => Math.abs(p.u0 - 0) < w0.size * 1.5 + (w0.u1 - w0.u0) && Math.abs(p.u0 - inW0(w0).u0) < w0.size * 1.2 && Math.abs(p.v) > w0.size * 0.6 && Math.abs(p.v) < w0.size * 1.6 && isFinite(v) && v !== v0 && Math.abs(v - v0) < Math.max(1, Math.abs(v0) * 0.2))
       .sort((x, y) => Math.abs(x.p.v) - Math.abs(y.p.v))[0];
     if (other && isFinite(v0)) { const lo = Math.min(v0, other.v) === v0 ? w0.t : other.w.t, hi = lo === w0.t ? other.w.t : w0.t; const pre = /^[ØR⌀]/.exec(text)?.[0] || ''; text = pre + lo.replace(/^[ØR⌀]/, '') + '/' + hi.replace(/^[ØR⌀]/, ''); }
@@ -338,7 +350,7 @@ export function textSpec(t) {
   // words before it (Bore diameter 4.500 in, Surface finish Ra 1.6, a cut word – sh Ra 1.6): read from the dimension on;
   // the words name it (2.43.2: before, "no dimension in it")
   if (!spec) { const k = plain.search(/\b(?:Ra|Rz)\s*\d|\b(?:MIN|MAX)\.?\s*\d|[Ø⌀]\s*\d|(?:^|\s)[-+]?\.?\d/); if (k > 0) { const rest = plain.slice(k).trim(), um = /\s*\b(in|mm)\.?$/.exec(rest); spec = parseDim(rest) || (um && parseDim(rest.slice(0, um.index))); if (spec && um && !spec.unit) spec.unit = um[1]; if (spec) spec.desc = /^[a-z]{1,3}\s/.test(plain) ? plain.replace(/^\S+\s+/, '') : plain; } }
-  if (spec && !spec.unit && spec.kind !== 'attr') { const v = String(spec.nom ?? spec.max ?? spec.min ?? ''); const u = new RegExp(v.replace('.', '\\.') + '\\s*(psi|[lI]bf|kN|MPa|bar|N·?m|Nm|in²|in2|°F|°C|mm|in)\\b', 'i').exec(plain); if (u) spec.unit = u[1].replace(/^Ibf$/i, 'lbf').replace('in2', 'in²'); }
+  if (spec && !spec.unit && spec.kind !== 'attr') { const v = String(spec.nom || spec.max || spec.min || ''); const u = v && new RegExp(v.replace('.', '\\.') + '\\s*(psi|[lI]bf|kN|MPa|bar|N·?m|Nm|in²|in2|°F|°C|mm|in)\\b', 'i').exec(plain); if (u) spec.unit = u[1].replace(/^Ibf$/i, 'lbf').replace('in2', 'in²'); }
   // a rating in another unit (CONTACT AREA: 4.18 in^2, LOAD: 9850 lbf) and a range of temperature (-30/+212 °F)
   if (!spec) { let m; const nc = plain.replace(/(\d),(?=\d{3}\b)/g, '$1');
     if ((m = /:\s*([-+]?\d*\.?\d+)\s*(in\^?2|in²|mm\^?2|mm²|cm²|lbf|lbs?|kN|N|gpm|GPM|l\/min|in\^?3|in³)(?![A-Za-z])/.exec(nc))) spec = { desc: nc, kind: 'tol', nom: m[1].replace('+', ''), plus: '', minus: '', unit: m[2].replace(/\^?2$/, '²').replace(/\^?3$/, '³') };
@@ -490,7 +502,7 @@ export function openBalloon(o, fromDrawing) {
 export function openIsir(build) {
   if (build) lastBuild = build; build ||= lastBuild;
   renumber();
-  S.isir ||= { part: '', rev: '', drawing: '', supplier: '', lot: '', inspector: '', equipment: '', date: new Date().toISOString().slice(0, 10) };
+  if (!S.isir || !('part' in S.isir)) S.isir = { ...S.isir, part: '', rev: '', drawing: '', supplier: '', lot: '', inspector: '', equipment: '', date: (() => { const d = new Date(), p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; })() };
   openSheet('ISIR – balloons', (b) => {
     const all = balloons(), H = S.isir;
     const counts = { pass: 0, fail: 0, open: 0, ref: 0 }; for (const { o } of all) counts[result(o)]++;

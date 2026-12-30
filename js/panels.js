@@ -1986,6 +1986,7 @@ export async function unlockSource(src) {
     const { decryptPdf } = await import('./qpdf.js?v=1.19.0');
     const bytes = await decryptPdf(src.bytes, src.pw);
     await replaceSourceBytes(src, bytes);
+    { const D = await import('./isirdata.js?v=1.19.0'), data = src.balloonsLive ? null : await D.readData(bytes); if (data) await D.restore(src, S.pages.filter(e => e.src === src.id), data); } // (its balloons could not be read while it was locked)
     emit('all');
     toast('Unlocked – this copy can be edited and saved. It saves without protection; add a password under Save → Password protection if needed.');
     return true;

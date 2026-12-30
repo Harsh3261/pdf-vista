@@ -10,7 +10,7 @@ import { pick, generalTol, tolBox } from './suggest.js?v=1.19.0';
 import { known } from './ocrfuse.js?v=1.19.0';
 import * as Reader from './reader.js?v=1.19.0';
 import * as Ocr from './ocr.js?v=1.19.0';
-import { specText } from './isir.js?v=1.19.0';
+import { specText, readDimension } from './isir.js?v=1.19.0';
 
 const KINDS = [['dim', 'Dimensions'], ['name', 'Part names & notes on leaders'], ['rating', 'Ratings list'], ['ref', 'Reference ( )'], ['plain', 'Whole numbers'], ['note', 'General notes']];
 const START = { dim: true, name: true, rating: true, ref: false, plain: false, note: false }, KEY = 'pdfvista.suggest';
@@ -109,6 +109,20 @@ export function placer(canvas, boxes, taken, r) {
   };
 }
 
+// a typed drawing's stacked tolerances (+0.025 over 0) stand on lines of their own: each dimension is read once more the way a tap on it is read, which
+// knows them; what turns out to be a part of a dimension found already is dropped
+async function stacked(e, list, vp) {
+  const out = [], got = [];
+  for (const o of list) {
+    if (o.kind !== 'dim' || o.a % 90) { out.push(o); continue; }
+    const c = vp.convertToPdfPoint((o.box[0] + o.box[2]) / 2, (o.box[1] + o.box[3]) / 2), d = await readDimension(e, c[0], c[1]).catch(() => null), t = d?.text.replace(/\s+/g, ' ') || '';
+    if (!d?.spec || !/ \/ |^[ØR]?[\d.]+\/[\d.]+$/.test(t) && !/[-+][^/]*\/\s*[-+0]/.test(t)) { out.push(o); continue; }
+    const at = d.box.map(Math.round).join(); if (got.includes(at)) continue; got.push(at);
+    out.push({ ...o, t, spec: { ...d.spec, desc: d.spec.desc || t } });
+  }
+  return out;
+}
+
 // ---------- the sheet ----------
 export function openSuggest(start = V.current) {
   const st = { e: S.pages[Math.max(0, Math.min(S.pages.length - 1, start))], on: kept(), run: 0 };
@@ -136,6 +150,7 @@ export function openSuggest(start = V.current) {
       try {
         got = await linesOf(st.e, (f) => alive(n) && show(f, `Reading the drawing on this device… ${Math.round(f * 100)}%`), () => alive(n)); if (!alive(n)) return;
         st.R = got.R; st.scan = got.scan; st.tol = { ...generalTol(got.lines), ...generalTol(got.fine || []) }; st.list = pick(got.lines, looker(got.R.canvas)); st.theirs = await foreign(st.e); if (!alive(n)) return;
+        if (!got.scan) st.list = await stacked(st.e, st.list, got.R.vp);
       } finally { if (st.run === n || !document.querySelector('#sheet[data-kind="suggest"]:not([hidden])')) Reader.stop(); }
       // those that have a balloon already are left out
       const vp = st.R.vp, rect = (o) => { const [p, q] = [vp.convertToPdfPoint(o.box[0], o.box[1]), vp.convertToPdfPoint(o.box[2], o.box[3])]; return [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]; };
@@ -168,7 +183,7 @@ export function openSuggest(start = V.current) {
     };
     const takeOver = () => {
       const { size: _s, ...look } = balloonLook(), rot = turnOf(), T = st.theirs, own = S.pages.flatMap(e => e.objs.filter(o => o.balloon && !o.free)), n0 = own.some(o => T.some(f => f.n === o.n && f.sub === (o.sub || ''))) ? Math.max(...own.map(o => o.n)) : 0, bare = [];
-      checkpoint();
+      checkpoint(); S.isir = { ...S.isir, keep: true };
       for (const f of [...T].sort((p, q) => p.n - q.n || p.sub.localeCompare(q.sub))) { const b = put(f.o, f.c, f.d, rot, look, { n: f.n + n0, ...(f.sub ? { sub: f.sub } : {}) }); if (!f.o) bare.push(b); for (const id of f.ids) S.delAnnots[st.e.src + '|' + id] = true; }
       st.had += T.filter(f => f.o).length; st.list = st.list.filter(o => !o.f); st.theirs = []; S.dirty = true; emit('annots', st.e.key); emit('objs', st.e.key); redrawAll(); paint();
       toast(`${T.length} balloons taken over${bare.length ? `; ${bare.length} of them stand beside nothing that was read: tap them to fill them in` : ', each with what stands beside it'}. Check them in the ISIR table.`);
