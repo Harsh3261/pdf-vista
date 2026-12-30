@@ -71,7 +71,7 @@ print(out)`], { encoding: 'utf8' }).stdout.trim();
   ok(/-?30/.test(tms), `${tag} saved: balloon 1's number drawn at its angle (text matrices turned ${tms}°)`);
   await p.evaluate(() => { window.__pdfstudio.S.dirty = false; });
   await p.setInputFiles('#fileOpen', f); await p.waitForTimeout(500);
-  for (const lab of ['Open as new', 'Discard']) { const bt = await p.waitForSelector(`#modal:not([hidden]) #modalActions button:has-text("${lab}")`, { timeout: 2500 }).catch(() => null); if (bt) await bt.click(); }
+  for (const lab of ['Open as new', 'Close']) { const bt = await p.waitForSelector(`#modal:not([hidden]) #modalActions button:has-text("${lab}")`, { timeout: 2500 }).catch(() => null); if (bt) await bt.click(); }
   await p.waitForFunction(() => window.__pdfstudio.S.pages.length === 2 && window.__pdfstudio.S.pages[0].objs.some(o => o.balloon), null, { timeout: 20000 });
   ok(await p.evaluate(() => window.__pdfstudio.S.pages[0].objs.some(o => o.balloon && o.tilt === -30)), `${tag} reopened: the angle kept`);
   ok((await rots()).every(r => r === fin), `${tag} reopened: still turned (${(await rots()).join(', ')})`);

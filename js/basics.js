@@ -77,7 +77,7 @@ export async function applyPageSize(entries, W0, H0, mode) {
 }
 export async function openPageSize() {
   if (!S.pages.length) return;
-  if (S.report) { toast('Photo Report pages keep their own layout – their size is set when the report is made.', true); return; }
+  if (S.report) { toast('Photo report pages keep their own layout – their size is set when the report is made.', true); return; }
   const cur = S.pages[V.current] || S.pages[0];
   const sizes = await Promise.all(S.pages.map(visibleSize)), names = sizes.map(([w, h]) => sizeName(w, h));
   const curName = names[S.pages.indexOf(cur)], count = {}; for (const n of names) count[n] = (count[n] || 0) + 1;
@@ -89,7 +89,7 @@ export async function openPageSize() {
       el('label', { class: 'lbl', text: 'New size' }), chips('size', SIZES.map(([k, l]) => [k, l])),
       ...(S.pages.length > 1 ? [el('label', { class: 'lbl', text: 'Pages' }), chips('scope', [['this', `This page (${S.pages.indexOf(cur) + 1})`], ['all', `All ${S.pages.length} pages`]])] : []),
       el('label', { class: 'lbl', text: 'Content' }), chips('mode', [['fit', 'Scale to fit'], ['keep', 'Keep its size']]),
-      el('p', { class: 'hint', text: 'Content is centred and keeps its proportions; landscape pages stay landscape. Your own marks move and scale with it. Undo puts it back.' }),
+      el('p', { class: 'hint', text: 'Content is centered and keeps its proportions; landscape pages stay landscape. Your own marks move and scale with it. Undo puts it back.' }),
       el('div', { class: 'save-actions' }, el('button', { type: 'button', class: 'btn primary big wide', 'data-act': 'pagesize-apply', html: icon('check') + '<span>Apply</span>', onclick: async () => {
         const [, label, W, H] = SIZES.find(s => s[0] === st.size), list = st.scope === 'all' ? S.pages.slice() : [cur];
         if (st.mode === 'keep') { const cut = (await Promise.all(list.map(visibleSize))).some(([w, h]) => Math.min(w, h) > Math.min(W, H) + 1 || Math.max(w, h) > Math.max(W, H) + 1); if (cut && !(await modal('Content may be cut', `${label} is smaller than ${list.length > 1 ? 'some of these pages' : 'this page'} in at least one direction. With “Keep its size” the edges outside ${label} will be cut off.`, [{ label: 'Cancel', value: false }, { label: 'Cut edges', value: true, danger: true }]))) return; }
@@ -141,7 +141,7 @@ export async function openCopyText(build) {
   openSheet('Copy text', (b) => {
     const ta = el('textarea', { class: 'field txt-out', readonly: '', rows: 12, 'aria-label': 'Text of the document', spellcheck: 'false' });
     const info = el('p', { class: 'hint' });
-    const text = () => (st.scope === 'all' ? all.map((t, i) => all.length > 1 ? `— Page ${i + 1} —\n${t}` : t).join('\n\n') : all[cur]).trim();
+    const text = () => (st.scope === 'all' ? all.map((t, i) => all.length > 1 ? `– Page ${i + 1} –\n${t}` : t).join('\n\n') : all[cur]).trim();
     const show = () => {
       ta.value = text();
       const idx = st.scope === 'all' ? all.map((_, i) => i) : [cur], empty = idx.filter(i => !all[i]);
