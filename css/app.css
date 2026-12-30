@@ -1202,7 +1202,7 @@ body.inl-docked .pb-rest { max-height: 156px; }
 @media (pointer: coarse) and (min-width: 521px) { #top .ib, #top .btn, .brand, .cmd-btn { min-height: 44px; } #top .ib, .brand { min-width: 44px; } }
 /* Vista's own (1.20.0) */
 .isir-sum { margin-top: 14px; } .isir-lrow > span:first-child { width: auto; min-width: 62px; } .isir-lrow > input[type="range"] { flex: 1 1 60px; width: auto; min-width: 0; max-width: 260px; }
-@media (max-width: 899px) { .home-cats { display: none; } } /* (18 tools need no filter; on a phone it only pushed them down) */
+
 @media (pointer: coarse) { #dropHint { display: none; } }
 .rpage-acts { flex-wrap: wrap; } .rp-act { gap: 5px; font-size: 12.5px; } .rp-act svg { width: 16px; height: 16px; } .rp-act[data-act="pair-sbs"] { flex: 1 1 100%; } .rp-act.danger { flex: 1 1 36px; } .rp-act:not([data-act="pair-sbs"]) { font-size: 18px !important; }
 @media (max-width: 899px) { #reportbar .rb.primary { right: -8px; } } @media (max-width: 430px) { #reportbar .rb.primary { right: -4px; } }
