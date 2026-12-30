@@ -1,6 +1,6 @@
 // Small UI primitives: sheet, toast, busy overlay, modal, form controls.
-import { $, el, isIOS, isTouch, canShareFiles, canShareThis, shareFile, shareMany, download, fmtBytes } from './lib.js?v=1.19.0';
-import { icon } from './icons.js?v=1.19.0';
+import { $, el, isIOS, isTouch, canShareFiles, canShareThis, shareFile, shareMany, download, fmtBytes } from './lib.js?v=1.19.1';
+import { icon } from './icons.js?v=1.19.1';
 
 let sheetClose = null, sheetHome = null, sheetFrom = null;
 // where the keyboard was before a panel or question opened, to put it back there afterwards (1.20.0); a tool's button may have been drawn anew meanwhile
