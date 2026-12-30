@@ -8,7 +8,7 @@ import { V, viewFor, scrollToPage } from './viewer.js?v=1.19.0';
 import { reflowPage } from './objects.js?v=1.19.0';
 import { P, saveProps } from './tools.js?v=1.19.0';
 import { icon } from './icons.js?v=1.19.0';
-import { openSheet, closeSheet, toast, busy } from './ui.js?v=1.19.0';
+import { openSheet, closeSheet, toast, busy, modal } from './ui.js?v=1.19.0';
 import { fileToAsset, startDoc, showEmpty, setTool, updateChrome } from './app.js?v=1.19.0';
 import { openSave, commitInline, descFollow } from './panels.js?v=1.19.0';
 import * as Remote from './remote.js?v=1.19.0';
@@ -145,11 +145,21 @@ export function syncReportFooters() {
   });
   emit('pages');
 }
+// a mark on a photo that is turned a quarter clockwise turns with it, from the photo's old place a to its new place b (1.19.0: it stayed where it was and
+// pointed at something else). Words, numbers and stamps stay upright and keep their size
+function turnMark(o, a, b) {
+  const k = (b[2] - b[0]) / (a[3] - a[1]), at = (x, y) => [b[0] + (y - a[1]) * k, b[3] - (x - a[0]) * k], all = (p) => p.flatMap((_, i) => i % 2 ? [] : at(p[i], p[i + 1]));
+  if (o.pts) o.pts = all(o.pts); if (o.paths) o.paths = o.paths.map(all); if (!o.rect || o.pts) return;
+  if (o.type === 'shape' || o.type === 'whiteout' || o.type === 'redact') { const p = at(o.rect[0], o.rect[1]), q = at(o.rect[2], o.rect[3]); o.rect = [Math.min(p[0], q[0]), Math.min(p[1], q[1]), Math.max(p[0], q[0]), Math.max(p[1], q[1])]; }
+  else { const w = (o.rect[2] - o.rect[0]) / 2, h = (o.rect[3] - o.rect[1]) / 2, [x, y] = at(o.rect[0] + w, o.rect[1] + h); o.rect = [x - w, y - h, x + w, y + h]; }
+}
 async function rotateReportPhoto() {
   const e = S.pages[V.current];
   if (!e || e.report !== 'photo') return;
-  const imgs = e.objs.filter(o => o.type === 'image' && o.base);
+  let imgs = e.objs.filter(o => o.type === 'image' && o.base).sort((p, q) => e.sideBySide ? p.rect[0] - q.rect[0] : q.rect[3] - p.rect[3]);
   if (!imgs.length) return;
+  const several = imgs.length > 1;
+  if (several) { const L = e.sideBySide ? ['Left', 'Right'] : ['Upper', 'Lower'], w = await modal('Turn a photo', 'Which photo on this page?', [...imgs.slice(0, 2).map((_, i) => ({ label: L[i], value: i, act: `turn-${i}`, primary: true })), { label: 'Cancel', value: null }]); if (w == null) return; imgs = [imgs[w]]; }
   checkpoint();
   const pw = e.blank?.w || PAGE[0], ph = e.blank?.h || PAGE[1], colW = (pw - 2 * M - SBS_GAP) / 2;
   for (const bo of imgs) {
@@ -163,7 +173,7 @@ async function rotateReportPhoto() {
     if (!blob) continue;
     const na = await fileToAsset(new File([blob], 'photo.jpg', { type: 'image/jpeg' }), 3000);
     bo.asset = na.id;
-    const [x0, y0, x1, y1] = bo.rect, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, top = y1;
+    const from = bo.rect.slice(), [x0, y0, x1, y1] = bo.rect, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, top = y1;
     if (e.sideBySide) {
       const k = Math.min(colW / na.w, SBS_MAX_H / na.h), iw = na.w * k, ih = na.h * k;
       const slot = bo.sbsSlot ?? (cx < pw / 2 ? 0 : 1);
@@ -171,11 +181,14 @@ async function rotateReportPhoto() {
       const ix = colX + (colW - iw) / 2, iy = (ph - M - SBS_MAX_H) + (SBS_MAX_H - ih) / 2;
       bo.rect = [ix, iy, ix + iw, iy + ih];
     } else {
-      const maxW = pw - 2 * M, maxH = Math.max(y1 - y0, imgs.length > 1 ? 260 : Math.round(ph * 0.62));
+      const maxW = pw - 2 * M, maxH = Math.max(y1 - y0, several ? 260 : Math.round(ph * 0.62));
       const k = Math.min(maxW / na.w, maxH / na.h), iw = na.w * k, ih = na.h * k;
       const nx = Math.max(M, Math.min(pw - M - iw, cx - iw / 2));
       bo.rect = [nx, top - ih, nx + iw, top];
+      const d = e.objs.filter(o => o.description && o.rect[3] <= y0 + 2).sort((p, q) => q.rect[3] - p.rect[3])[0], dy = bo.rect[1] - y0; if (d) d.rect = [d.rect[0], d.rect[1] + dy, d.rect[2], d.rect[3] + dy]; // (its description stays right under it)
     }
+    const on = (o) => { const p = o.pts || o.paths?.[0], x = o.rect && !o.pts ? (o.rect[0] + o.rect[2]) / 2 : (p[0] + p[p.length - 2]) / 2, y = o.rect && !o.pts ? (o.rect[1] + o.rect[3]) / 2 : (p[1] + p[p.length - 1]) / 2; return x > from[0] - 3 && x < from[2] + 3 && y > from[1] - 3 && y < from[3] + 3; };
+    for (const o of e.objs) if (!o.base && !o.description && !o.reportFooter && (o.rect || o.pts || o.paths?.length) && on(o)) turnMark(o, from, bo.rect);
   }
   emit('objs', e.key); S.dirty = true; updateChrome();
   toast('Rotated photo 90°.');

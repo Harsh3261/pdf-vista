@@ -18,6 +18,7 @@ export const P = (() => { try { return { ...structuredClone(DEFAULTS), ...JSON.p
 // Shapes are outlines: new circles/rectangles never start filled. A fill picked for the tool lasts this session only and
 // is never saved (an older version saved it, so a stored one is cleared here).
 P.shape = { ...P.shape, fill: null };
+if (P.stamp?.color === '#6b5bd6') P.stamp = { ...P.stamp, color: '#475569' }; // (the violet of DRAFT, kept from before)
 export const saveProps = () => { try { localStorage.setItem('pdfvista.props', JSON.stringify({ ...P, shape: { ...P.shape, fill: null } })); } catch { } };
 export const propKey = (tool) => ({ rect: 'shape', ellipse: 'shape', arrow: 'line', date: 'text', check: 'mark', cross: 'mark', dot: 'mark' })[tool] || tool;
 
@@ -88,11 +89,13 @@ export function alignSelected(mode) {
   emit('objs', e.key); redraw(e.key);
   return true;
 }
+// a copy of a balloon is another characteristic: nothing measured on it yet, and no second balloon with the same label (1.19.0)
+export const freshBalloon = (c) => { if (!c.balloon) return c; c.actual = []; delete c.remark; if (c.free) { const used = new Set(S.pages.flatMap(e => e.objs.filter(o => o.balloon && o.label).map(o => o.label))); let l = c.label; do l = nextLabel(l); while (used.has(l)); c.label = l; } else delete c.label; return c; };
 export function duplicateSelected() {
   const o = V.selected && findObj(V.selPage, V.selected); if (!o) return;
   const e = entryOf(V.selPage);
   checkpoint();
-  const c = structuredClone(o); c.id = uid(); translateObj(c, 12, -12);
+  const c = freshBalloon(structuredClone(o)); c.id = uid(); translateObj(c, 12, -12);
   if (c.type === 'field') c.name = c.name + '_copy';
   if (c.measure?.ref) c.measure = { img: c.measure.img }; // a copy of the scale reference is a measure, not a second reference
   e.objs.push(c); emit('objs', e.key); select(e.key, c.id);
@@ -109,7 +112,7 @@ export function pasteSelected() {
   if (!clip || !S.pages.length) return false;
   const e = S.pages[V.current] || S.pages[0]; if (!e) return false;
   checkpoint();
-  const c = structuredClone(clip.obj);
+  const c = freshBalloon(structuredClone(clip.obj));
   c.id = uid();
   clip.n++;
   if (e.key === clip.srcPage || clip.n > 1) translateObj(c, 14 * clip.n, -14 * clip.n);
