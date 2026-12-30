@@ -259,6 +259,9 @@ async function run(mobile) {
   res = await pdfa(`report-${mobile ? 't' : 'd'}.pdf`);
   report('Photo Report', res);
   ok(/PDF\/A report/.test(words(res.f)) && /Bore surface after honing/.test(words(res.f)), `${tag} the report's text is all there`);
+  // (1.19.0) the archive copy is flattened: the report itself is still unsaved, and closing it asks
+  ok(await p.evaluate(() => window.__pdfstudio.S.dirty), `${tag} after an archive copy the report still counts as unsaved`);
+  await p.evaluate(() => document.querySelector('#sheet:not([hidden]) #sheetClose')?.click()); await p.evaluate(() => document.querySelector('#btnClose').click()); await tap('#modalActions button:has-text("Close")'); await p.waitForSelector('.tile');
   // 4b) LZW-compressed content is unpacked and packed again with Flate
   await open(`${OUT}/lzw.pdf`, 1);
   res = await pdfa(`lzw-${mobile ? 't' : 'd'}.pdf`);
