@@ -1168,7 +1168,7 @@ body.inl-docked .pb-rest { max-height: 156px; }
 .notice { display: flex; align-items: flex-start; gap: 6px; padding: 10px 4px 10px 14px; border-radius: 10px; border: 1px solid var(--err-line); background: var(--err-bg); color: var(--err-fg); font-size: 14px; line-height: 1.4; font-weight: 500; box-shadow: 0 8px 26px rgba(0, 0, 0, .35); overflow-wrap: anywhere; }
 .notice span { flex: 1; min-width: 0; padding: 6px 0; } .notice .ib { width: 44px; height: 44px; margin: -6px 0; color: inherit; } .notice .ib:hover:not(:disabled) { background: rgba(255, 255, 255, .12); }
 .ask-wrong { margin: 0; color: var(--danger); font-size: 13.5px; } .field[aria-invalid="true"] { border-color: var(--danger); }
-#sheetTitle:focus:not(:focus-visible) { outline: none; }
+#sheetTitle:focus { outline: none; } /* (only a place for screen readers and the Tab key to start from: nothing to press) */
 .modal-card { max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); overflow-y: auto; } @media (max-height: 480px) { #modal { padding: 8px; } .modal-card { padding: 14px 16px; } .modal-actions { margin-top: 12px; } } /* (a phone on its side: the buttons were under the edge) */
 /* the phone's top bar with a document: room for its name (another file is opened from the search or the start screen) */
 @media (max-width: 520px) { body.has-doc #btnOpen { display: none; } }
