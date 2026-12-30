@@ -1,11 +1,11 @@
 // Measured values into the balloons (1.19.0, out of isir.js): a CMM report or spreadsheet (.csv, .xlsx) is read, what would go where is shown – which column
 // is the balloon, which hold values, every balloon with its values and its verdict – and only then filled in. Nothing is left out without a word.
-import { el } from './lib.js?v=1.19.1';
-import { S, checkpoint, emit, bLabel } from './state.js?v=1.19.1';
-import { openSheet, closeSheet, toast } from './ui.js?v=1.19.1';
-import { icon } from './icons.js?v=1.19.1';
-import { balloons } from './isir.js?v=1.19.1';
-import { num, result, RES, why } from './isirspec.js?v=1.19.1';
+import { el } from './lib.js?v=1.20.0';
+import { S, checkpoint, emit, bLabel } from './state.js?v=1.20.0';
+import { openSheet, closeSheet, toast } from './ui.js?v=1.20.0';
+import { icon } from './icons.js?v=1.20.0';
+import { balloons } from './isir.js?v=1.20.0';
+import { num, result, RES, why } from './isirspec.js?v=1.20.0';
 
 const IS_BALLOON = /^(balloon|bubble)\s*(no|#|number)?\.?$/i, IS_LABEL = /^(no\.?|#|item(\s*no\.?)?|char(acteristic)?\s*(no|#|number)\.?|feature\s*(no|#)?\.?|label|id|ref)$/i;
 const IS_VALUE = /^(actual|meas(ured)?|readings?|results?|values?|sample|part|piece)\s*(values?|results?)?\s*[#no. ]*\d*$|^(actual|meas\w*|reading)\b|^[smx#]\s*\d+$|^\d+$/i;
@@ -59,7 +59,7 @@ export function pickImport(back) {
 export async function openImport(file, back) {
   let rows;
   try {
-    const X = await import('./xlsx.js?v=1.19.1'), u8 = new Uint8Array(await file.arrayBuffer()); if (u8[0] === 0xD0 && u8[1] === 0xCF) throw new Error('it is an old .xls file – save it as .xlsx or .csv first');
+    const X = await import('./xlsx.js?v=1.20.0'), u8 = new Uint8Array(await file.arrayBuffer()); if (u8[0] === 0xD0 && u8[1] === 0xCF) throw new Error('it is an old .xls file – save it as .xlsx or .csv first');
     rows = u8[0] === 0x50 && u8[1] === 0x4B ? await X.readXlsx(u8) : X.readCsv(csvBody(X.csvText ? X.csvText(u8) : new TextDecoder().decode(u8)), { raw: true }); // (values as written: 25.00 stays 25.00)
   } catch (e) { toast(`“${file.name}” could not be read: ${e.message || e}`, true); return; }
   rows = rows.filter(r => r && r.some(v => v !== '' && v != null)); if (!rows.length) { toast(`“${file.name}” is empty.`, true); return; }

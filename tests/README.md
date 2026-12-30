@@ -136,3 +136,4 @@ Release: `python3 release.py X.Y.Z` stamps every code/CSS URL with the version a
 - `audit-stamps.mjs` (1.19.0) – stamps are saved with a name of their own.
 - `audit-isir.mjs` (1.19.0) – reading, limits and verdicts of written tolerances, import, exports read back (264 checks); `audit-isir-flow.mjs` – entering results on a phone, restore, renumber, page changes.
 - `exportnotes.mjs` (1.19.1) – Word, Excel and copied text of PDFs with links, highlights and other notes.
+- `audit-scan.mjs` (1.20.0) – page finding, clean-up filters, text recognition, undo and page size of scans, on pictures drawn in the test.

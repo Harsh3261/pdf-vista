@@ -1,7 +1,7 @@
 // What a balloon asks for and what was measured (1.19.0, out of isir.js): the limits, the judging, the words for both, and a dimension's text read into
 // a spec. Plain data in and out, no page and no screen: tests/audit-isir.mjs goes through it value by value.
 // The rule here: what cannot be read or judged is never a pass – it is “check”, with the reason.
-import { fitLimits } from './fits.js?v=1.19.1';
+import { fitLimits } from './fits.js?v=1.20.0';
 export { fitLimits };
 
 // a number as it was typed: 25.05 · 25,05 · −0.03 (the drawing's minus) · for angles also 30°15'

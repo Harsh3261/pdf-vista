@@ -1,7 +1,7 @@
 // Quick Command Palette (Ctrl/⌘+K) and Keyboard Shortcuts modal (?) for PDF Vista.
-import { $, el } from './lib.js?v=1.19.1';
-import { icon } from './icons.js?v=1.19.1';
-import { modal, keepTab } from './ui.js?v=1.19.1';
+import { $, el } from './lib.js?v=1.20.0';
+import { icon } from './icons.js?v=1.20.0';
+import { modal, keepTab } from './ui.js?v=1.20.0';
 
 const SYNONYMS = {
   '@ocr': 'searchable scan text reader tesseract recognise recognize read words',

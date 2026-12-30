@@ -2,14 +2,14 @@
 // whole drawing (deleting one renumbers the rest); each balloon has a spec – typed once: characteristic, nominal and
 // ± tolerance (or min / max), basic / reference, or a pass / fail check – and its measured values, one per part, judged
 // against it as they are typed. Export = the ballooned drawing pages followed by ISIR table pages, one PDF.
-import { el, $, PL, fontkit, baseName, svgEl, appFont } from './lib.js?v=1.19.1';
-import { S, checkpoint, emit, onChange, offChange, balloonLook, setBalloonLook, balloonSizeOf, resizeBalloon, resizeAllBalloons, bLabel, textLines, ocrLines, pageMeta, effRot } from './state.js?v=1.19.1';
-import { redrawAll, V, scrollToPage } from './viewer.js?v=1.19.1';
-import { select } from './tools.js?v=1.19.1';
-import { openSheet, closeSheet, toast, swatches } from './ui.js?v=1.19.1';
-import { icon } from './icons.js?v=1.19.1';
-import * as Symbols from './symbols.js?v=1.19.1';
-import { num, problem, limits, fmtL, judge, filled, result, RES, why, stats, specText, frame, parseDim, psiFix, textSpec, unitOf, withFit, fitLimits, NAMELESS } from './isirspec.js?v=1.19.1';
+import { el, $, PL, fontkit, baseName, svgEl, appFont } from './lib.js?v=1.20.0';
+import { S, checkpoint, emit, onChange, offChange, balloonLook, setBalloonLook, balloonSizeOf, resizeBalloon, resizeAllBalloons, bLabel, textLines, ocrLines, pageMeta, effRot } from './state.js?v=1.20.0';
+import { redrawAll, V, scrollToPage } from './viewer.js?v=1.20.0';
+import { select } from './tools.js?v=1.20.0';
+import { openSheet, closeSheet, toast, swatches } from './ui.js?v=1.20.0';
+import { icon } from './icons.js?v=1.20.0';
+import * as Symbols from './symbols.js?v=1.20.0';
+import { num, problem, limits, fmtL, judge, filled, result, RES, why, stats, specText, frame, parseDim, psiFix, textSpec, unitOf, withFit, fitLimits, NAMELESS } from './isirspec.js?v=1.20.0';
 export { limits, fmtL, judge, result, specText, parseDim, psiFix, textSpec };
 
 export const SAMPLES = 5; // (measured values shown at first; a balloon keeps as many as there are)
@@ -76,7 +76,7 @@ export async function drawingUnit(e, lines) { lines ||= e.src ? await textLines(
 // A scanned drawing has no text to read: the patch around the balloon is read on this device (OCR), upright and turned a
 // quarter either way; the line nearest the balloon with a dimension in it wins. → { text, spec, scan: true } | null
 async function scanDimension(entry, cx, cy) {
-  const Ocr = await import('./ocr.js?v=1.19.1');
+  const Ocr = await import('./ocr.js?v=1.20.0');
   const R = await Ocr.pageRaster(entry); const [px, py] = R.vp.convertToViewportPoint(cx, cy);
   let best = null;
   // (what stands further from the tap than a typed line may, is another dimension: not taken for the one that could not be read, 1.19.0)
@@ -142,7 +142,7 @@ export async function readDimension(entry, cx, cy) {
   let lines = entry.src ? await textLines(entry) : (entry.ocr?.words?.length ? ocrLines(entry) : []), d = null;
   if (lines.length) d = dimAt(lines, cx, cy);
   else { // a scan: with the stronger reader's lines of the whole page when it is on this device (1.19.0), else the patch around the tap
-    lines = await import('./autoballoon.js?v=1.19.1').then(A => A.strongLines(entry)).catch(() => null) || []; d = lines.length ? dimAt(lines, cx, cy) : null; if (d) d.scan = true;
+    lines = await import('./autoballoon.js?v=1.20.0').then(A => A.strongLines(entry)).catch(() => null) || []; d = lines.length ? dimAt(lines, cx, cy) : null; if (d) d.scan = true;
     if (!d?.spec) d = await scanDimension(entry, cx, cy).catch(() => null);
   }
   return settle(entry, d, lines);
@@ -154,10 +154,10 @@ async function settle(entry, d, lines) {
   if (d.weak && sp.general) { delete sp.general; d.note = 'a scan: look whether a tolerance stands beside it, and type it'; } // (a tolerance the usual reader missed must not be replaced by the general one)
   if (!sp.general || sp.unit && !['mm', 'in', '°'].includes(sp.unit)) return d;
   try {
-    const A = await import('./autoballoon.js?v=1.19.1'), R = await (await import('./ocr.js?v=1.19.1')).pageRaster(entry), l = d.run && A.placed([d.run], R.vp)[0], e = l ? A.looker(R.canvas)(l) : {};
+    const A = await import('./autoballoon.js?v=1.20.0'), R = await (await import('./ocr.js?v=1.20.0')).pageRaster(entry), l = d.run && A.placed([d.run], R.vp)[0], e = l ? A.looker(R.canvas)(l) : {};
     if (e.box) { d.spec = { desc: sp.desc, kind: 'ref', nom: sp.nom, unit: sp.unit }; d.note = 'in a box: a basic dimension'; }
     else if (e.frame) { d.spec = { desc: sp.desc, kind: 'minmax', min: '', max: sp.nom, unit: sp.unit }; d.note = 'in a tolerance frame: at most this'; }
-    else if (!S.isir?.gen) d.gen = (await import('./suggest.js?v=1.19.1')).generalTol(A.placed(lines, R.vp));
+    else if (!S.isir?.gen) d.gen = (await import('./suggest.js?v=1.20.0')).generalTol(A.placed(lines, R.vp));
   } catch (err) { console.warn(err); }
   return d;
 }
@@ -315,7 +315,7 @@ export async function readBox(entry, box) {
     const one = toSpec(own.sort((p, q) => q.y - p.y || p.x - q.x).map(L => L.str.trim()).join(' '), false), d = own.length > 1 || !one.spec ? dimAt(lines, (box[0] + box[2]) / 2, (box[1] + box[3]) / 2, box) : null;
     return settle(entry, d?.spec && (!one.spec || own.length > 1) ? { ...d, box: box.slice() } : { ...one, ...(own.length === 1 ? { run: own[0] } : {}) }, lines);
   }
-  const Ocr = await import('./ocr.js?v=1.19.1');
+  const Ocr = await import('./ocr.js?v=1.20.0');
   const R = await Ocr.pageRaster(entry).catch(() => null); if (!R) return null;
   const q1 = R.vp.convertToViewportPoint(box[0], box[1]), q2 = R.vp.convertToViewportPoint(box[2], box[3]);
   const x0 = Math.min(q1[0], q2[0]), y0 = Math.min(q1[1], q2[1]), x1 = Math.max(q1[0], q2[0]), y1 = Math.max(q1[1], q2[1]);
@@ -527,14 +527,14 @@ export function openIsir(build) {
       el('div', { class: 'pm-bates' }, ...GEN.map(([k, l]) => { const i = el('input', { class: 'field', inputmode: 'decimal', value: G[k] || '', 'aria-label': `General tolerance ${l}`, 'data-gen': k, autocomplete: 'off' }); i.addEventListener('input', () => { touch(); setGeneral(k, i.value.trim()); redo(); }); return el('label', { class: 'pm-f' }, el('span', { text: `${l}  ±` }), i); })),
       el('p', { class: 'hint', text: 'By the number of decimals of the dimension. A change goes to every balloon that has no tolerance of its own.' }));
     const sumLine = el('div', { class: 'isir-sum', 'data-isir': 'summary', text: countText(all.length, 'balloon', counts) }), first = all.find(({ o }) => result(o) === 'open');
-    b.append(el('button', { type: 'button', class: 'btn', 'data-act': 'isir-suggest', html: icon('search') + '<span>Suggest balloons for this page</span>', onclick: () => import('./autoballoon.js?v=1.19.1').then(m => m.openSuggest()) }), sumLine,
+    b.append(el('button', { type: 'button', class: 'btn', 'data-act': 'isir-suggest', html: icon('search') + '<span>Suggest balloons for this page</span>', onclick: () => import('./autoballoon.js?v=1.20.0').then(m => m.openSuggest()) }), sumLine,
       all.length ? el('div', { class: 'row isir-tools' }, el('button', { type: 'button', class: 'btn small', 'data-act': 'isir-enter', disabled: first ? null : '', html: icon('edit') + '<span>Enter results</span>', onclick: () => first && toBalloon(first.o) }),
         el('button', { type: 'button', class: 'btn small', 'data-act': 'isir-order', text: 'Number in reading order', onclick: async () => { const n = await numberInOrder(); if (n) { openIsir(build); toast(`Numbered 1 to ${n} in reading order. Undo puts the old numbers back.`); } } })) : '',
       allSzRow, list, gen, el('div', { class: 'lbl', text: 'Report header' }), head,
       el('div', { class: 'save-actions pm-acts' },
         el('button', { type: 'button', class: 'btn primary big', 'data-act': 'isir-export', html: icon('save') + '<span>Export ISIR PDF</span>', onclick: () => exportIsir(build) }),
         el('button', { type: 'button', class: 'btn', 'data-act': 'isir-xlsx', html: icon('list') + '<span>Export Excel</span>', onclick: () => exportIsirXlsx() }),
-        el('button', { type: 'button', class: 'btn', 'data-act': 'isir-import', html: icon('open') + '<span>Import measured values</span>', onclick: () => import('./isirimport.js?v=1.19.1').then(m => m.pickImport(() => openIsir(build))) })),
+        el('button', { type: 'button', class: 'btn', 'data-act': 'isir-import', html: icon('open') + '<span>Import measured values</span>', onclick: () => import('./isirimport.js?v=1.20.0').then(m => m.pickImport(() => openIsir(build))) })),
       el('p', { class: 'hint', text: 'Import: a CMM report or spreadsheet saved as .csv or .xlsx. What goes to which balloon is shown first.' }));
   }, { kind: 'isir' });
 }
@@ -554,7 +554,7 @@ export async function tableBytes(drawingBytes) {
   const runs = async (t, f) => {
     t = String(t ?? '').replace(/[\u0000-\u001f]+/g, ' '); const k = (f === FB ? 'b' : 'r') + t; if (made.has(k)) return made.get(k); const out = [];
     for (const ch of t) { const own = has.has(ch.codePointAt(0)), q = out[out.length - 1]; if (q && q.own === own) q.t += ch; else out.push({ own, t: ch }); }
-    const L = []; for (const q of out) { if (q.own) L.push({ text: q.t, font: f }); else { runsFor ||= (await import('./save.js?v=1.19.1')).textRunsFor; try { L.push(...await runsFor(doc, cache, { family: 'sans', bold: f === FB, italic: false }, q.t)); } catch { L.push({ text: '?'.repeat([...q.t].length), font: f }); } } }
+    const L = []; for (const q of out) { if (q.own) L.push({ text: q.t, font: f }); else { runsFor ||= (await import('./save.js?v=1.20.0')).textRunsFor; try { L.push(...await runsFor(doc, cache, { family: 'sans', bold: f === FB, italic: false }, q.t)); } catch { L.push({ text: '?'.repeat([...q.t].length), font: f }); } } }
     made.set(k, L); return L;
   };
   const wide = async (t, f, size) => (await runs(t, f)).reduce((w, r) => w + r.font.widthOfTextAtSize(r.text, size), 0);
@@ -622,8 +622,8 @@ function isirRows(XL) {
 async function exportIsirXlsx() {
   if (!balloons().length) { toast('Place at least one balloon first.', true); return; }
   try {
-    const XL = await import('./xlsx.js?v=1.19.1'), sh = isirRows(XL), blob = XL.makeXlsx([{ name: 'ISIR', ...sh, landscape: true }]);
-    (await import('./panels.js?v=1.19.1')).offerFile(new Uint8Array(await blob.arrayBuffer()), `${reportName()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '', 'Save the ISIR workbook');
+    const XL = await import('./xlsx.js?v=1.20.0'), sh = isirRows(XL), blob = XL.makeXlsx([{ name: 'ISIR', ...sh, landscape: true }]);
+    (await import('./panels.js?v=1.20.0')).offerFile(new Uint8Array(await blob.arrayBuffer()), `${reportName()}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', '', 'Save the ISIR workbook');
   } catch (e) { console.error(e); toast('The Excel file could not be made: ' + (e.message || e), true); }
 }
 const reportName = () => `${baseName(S.fileName || 'drawing').replace(/( - ISIR)+$/, '')} - ISIR`;
@@ -633,6 +633,6 @@ async function exportIsir(build) {
   const r = await build({ skipRedactConfirm: false, compress: null }); if (!r) return;
   try {
     const bytes = await tableBytes(r.bytes);
-    (await import('./panels.js?v=1.19.1')).offerFile(bytes, `${reportName()}.pdf`, 'application/pdf', '', 'Save the ISIR report');
+    (await import('./panels.js?v=1.20.0')).offerFile(bytes, `${reportName()}.pdf`, 'application/pdf', '', 'Save the ISIR report');
   } catch (e) { console.error(e); toast('The ISIR PDF could not be made: ' + (e.message || e), true); }
 }
