@@ -611,7 +611,7 @@ export async function importActuals(file, build) {
   let rows;
   try {
     const X = await import('./xlsx.js?v=1.19.0');
-    rows = /\.xlsx$/i.test(file.name) ? await X.readXlsx(new Uint8Array(await file.arrayBuffer())) : X.readCsv(await file.text(), { raw: true }); // values as written (25.00 stays 25.00)
+    rows = /\.xlsx$/i.test(file.name) ? await X.readXlsx(new Uint8Array(await file.arrayBuffer())) : X.readCsv(X.csvText(new Uint8Array(await file.arrayBuffer())), { raw: true }); // values as written (25.00 stays 25.00)
   } catch (e) { toast(`“${file.name}” could not be read: ${e.message || e}`, true); return null; }
   rows = rows.filter(r => r && r.some(v => v !== '' && v != null));
   // a heading row with a balloon column? (else: the first column is the balloon, numbers beside it are the values)
