@@ -124,6 +124,8 @@ Release: `python3 release.py X.Y.Z` stamps every code/CSS URL with the version a
   (inherited page entries, link addresses with a bracket, lines cut at a mark's edge, balloon data, soft edges and rotation marks in
   Compress, form letters, bookmarks, merged files, Sanitize, passwords, print colours …). It makes its own files; needs qpdf, poppler
   and python3 with Pillow + pikepdf. `node tests/audit-save.mjs http://localhost:8080/`.
+- `audit-text.mjs` (1.20.0) – editing the words of a PDF: every fault of the text audit, through the real path (tap, type, Save, Download) and read back from the
+  saved file; needs poppler and mutool. Against 1.18.0 most lines fail. `node tests/audit-text.mjs http://localhost:8080/ [group,group]`.
 - `audit-pages.mjs` (1.19.0) – merge, split, comments, forms, signing, measuring, page marks: every fault of the pages audit, checked on the saved file; needs qpdf, mutool and python3 with pikepdf (`audit-pages-fixture.py` makes its files).
 - `audit-convert.mjs` (1.19.0) – conversions, Compare, Batch, copied text, page ranges, links: 85 checks (`audit-convert-fixture.py` makes its files).
 - `audit-stamps.mjs` (1.19.0) – stamps are saved with a name of their own.
